@@ -15,7 +15,7 @@ app.use(express.static("public"));
 const file = path.join(__dirname, "keys.json");
 const users = new Map();
 const sessions = new Map();
-const adminPassword = crypto.randomBytes(24).toString("hex");
+const adminPassword = process.env.ADMIN_PASSWORD || crypto.randomBytes(24).toString("hex");
 
 function readKeys() {
   try {
@@ -31,7 +31,7 @@ function saveKeys() {
   fs.writeFileSync(file, JSON.stringify(keys, null, 2));
 }
 
-console.log("NEW ADMIN PASSWORD:", adminPassword);
+if (!process.env.ADMIN_PASSWORD) console.log("LOCAL ADMIN PASSWORD:", adminPassword);
 console.log("Keep it private.");
 
 app.get("/", (req, res) => {
