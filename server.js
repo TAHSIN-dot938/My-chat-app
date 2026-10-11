@@ -130,7 +130,7 @@ app.post("/api/login",(req,res)=>{
  if(!/^[a-zA-Z0-9_]{3,20}$/.test(username))return res.status(400).json({error:"Username must be 3-20 letters, numbers or underscores"});
  const item=keys.find(k=>k.key===key&&k.active);
  if(!item)return res.status(401).json({error:"Invalid or inactive access key"});
- if(item.usedBy)return res.status(409).json({error:"This key is already assigned"});
+ if(item.usedBy && item.usedBy !== username)return res.status(409).json({error:"This key is already assigned"});
  if([...users.values()].some(u=>u.username.toLowerCase()===username.toLowerCase()))return res.status(409).json({error:"Username already online"});
  item.usedBy=username;
  saveKeys();
