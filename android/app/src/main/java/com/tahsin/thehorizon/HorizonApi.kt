@@ -83,7 +83,7 @@ class HorizonApi(context: Context) {
     suspend fun getPeople(): List<Profile> = withContext(Dispatchers.IO) {
         val token = currentToken()
         val json = requestArray(
-            "GET",
+
             "/rest/v1/profiles?select=id,user_id,username,display_name&order=created_at.desc&limit=100",
             token = token
         )
@@ -95,7 +95,7 @@ class HorizonApi(context: Context) {
     suspend fun getIncomingRequests(myProfileId: String): List<FriendRequest> = withContext(Dispatchers.IO) {
         val token = currentToken()
         val json = requestArray(
-            "GET",
+
             "/rest/v1/friendships?select=id,requester_id,addressee_id,status&addressee_id=eq.${enc(myProfileId)}&status=eq.pending&order=created_at.desc",
             token = token
         )
@@ -132,7 +132,7 @@ class HorizonApi(context: Context) {
     private suspend fun loadProfile(id: String, token: String? = null): Profile {
         val auth = token ?: currentToken()
         val arr = requestArray(
-            "GET", "/rest/v1/profiles?select=id,user_id,username,display_name&id=eq.${enc(id)}&limit=1",
+            "/rest/v1/profiles?select=id,user_id,username,display_name&id=eq.${enc(id)}&limit=1",
             token = auth
         )
         require(arr.length() > 0) {
