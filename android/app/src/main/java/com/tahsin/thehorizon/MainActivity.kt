@@ -1,0 +1,365 @@
+package com.tahsin.thehorizon
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+
+private val Ink = Color(0xFF100B1D)
+private val Violet = Color(0xFF9B72FF)
+private val Lilac = Color(0xFFD6C4FF)
+private val Glass = Color(0xCC211735)
+private val Muted = Color(0xFFB8AACD)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { HorizonApp() }
+    }
+}
+
+@Composable
+private fun HorizonApp() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val api = remember { HorizonApi(context) }
+    val scope = rememberCoroutineScope()
+    var profile by remember { mutableStateOf<Profile?>(null) }
+    var people by remember { mutableStateOf<List<Profile>>(emptyList()) }
+    var requests by remember { mutableStateOf<List<FriendRequest>>(emptyList()) }
+    var isRegister by remember { mutableStateOf(true) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var displayName by remember { mutableStateOf("") }
+    var search by remember { mutableStateOf("") }
+    var tab by remember { mutableStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("A calmer place to connect.") }
+
+    fun refreshHome(current: Profile) {
+        scope.launch {
+            try {
+                people = api.getPeople().filter { it.id != current.id }
+                requests = api.getIncomingRequests(current.id)
+            } catch (e: Exception) {
+                message = e.message ?: "Could not refresh. Check your connection."
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        busy = true
+        try {
+            val saved = api.restoreProfile()
+            if (saved != null) {
+                profile = saved
+                refreshHome(saved)
+            }
+        } catch (_: Exception) {
+            api.signOut()
+        } finally {
+            busy = false
+        }
+    }
+
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Violet,
+            onPrimary = Color.White,
+            secondary = Lilac,
+            background = Ink,
+            surface = Glass,
+            onSurface = Color.White,
+            error = Color(0xFFFF8CBA)
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color(0xFF24133E), Ink, Color(0xFF090711))))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .shadow(18.dp, CircleShape)
+                            .background(Brush.linearGradient(listOf(Violet, Color(0xFF5231A0))), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("H", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color.White)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("THE HORIZON", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                        Text("your world, a little closer", color = Muted, fontSize = 11.sp)
+                    }
+                    if (profile != null) {
+                        TextButton(onClick = {
+                            api.signOut()
+                            profile = null
+                            people = emptyList()
+                            requests = emptyList()
+                            message = "You have signed out."
+                        }) { Text("Sign out", color = Lilac) }
+                    }
+                }
+
+                Spacer(Modifier.height(22.dp))
+
+                if (profile == null) {
+                    GlassPanel {
+                        Text(
+                            if (isRegister) "Find your people." else "Welcome back.",
+                            fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            if (isRegister) "Create your Horizon account to get started."
+                            else "Sign in and pick up where you left off.",
+                            color = Muted, fontSize = 14.sp
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        if (isRegister) {
+                            HorizonField(username, { username = it }, "Username", false)
+                            Spacer(Modifier.height(10.dp))
+                            HorizonField(displayName, { displayName = it }, "Display name (optional)", false)
+                            Spacer(Modifier.height(10.dp))
+                        }
+                        HorizonField(email, { email = it }, "Email", false, KeyboardType.Email)
+                        Spacer(Modifier.height(10.dp))
+                        HorizonField(password, { password = it }, "Password", true)
+                        Spacer(Modifier.height(16.dp))
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    busy = true
+                                    message = ""
+                                    try {
+                                        val result = if (isRegister) {
+                                            api.signUp(email.trim(), password, username.trim(), displayName.trim())
+                                        } else {
+                                            api.signIn(email.trim(), password)
+                                        }
+                                        if (result == null) {
+                                            message = "Account created. Check your email to confirm, then sign in."
+                                            isRegister = false
+                                        } else {
+                                            profile = result
+                                            refreshHome(result)
+                                            message = "Welcome to The Horizon, @${result.username}."
+                                        }
+                                    } catch (e: Exception) {
+                                        message = e.message ?: "Something went wrong."
+                                    } finally {
+                                        busy = false
+                                    }
+                                }
+                            },
+                            enabled = !busy && email.contains("@") && password.length >= 6 &&
+                                (!isRegister || username.matches(Regex("[A-Za-z0-9_]{3,20}"))),
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            else Text(if (isRegister) "Create account" else "Sign in", fontWeight = FontWeight.Bold)
+                        }
+                        TextButton(
+                            onClick = { isRegister = !isRegister; message = "A calmer place to connect." },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                if (isRegister) "Already have an account? Sign in"
+                                else "New to Horizon? Create account",
+                                color = Lilac
+                            )
+                        }
+                        Text(message, color = if (message.contains("error", true) || message.contains("invalid", true)) Color(0xFFFF9ABD) else Muted, fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text("PRIVATE BY DESIGN  •  BUILT FOR REAL CONNECTIONS", color = Color(0xFF8F7DA8), fontSize = 9.sp, letterSpacing = 1.sp)
+                } else {
+                    val me = profile!!
+                    GlassPanel {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            GlowAvatar(me.username, 56)
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(me.displayName.ifBlank { me.username }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Text("@${me.username}", color = Lilac, fontSize = 13.sp)
+                                Text("Horizon ID  ${me.userId}", color = Muted, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("Discover") })
+                        FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("Requests ${requests.size}") })
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { refreshHome(me) }) { Text("Refresh", color = Lilac) }
+                    }
+                    if (tab == 0) {
+                        HorizonField(search, { search = it }, "Search username or Horizon ID", false)
+                        Spacer(Modifier.height(8.dp))
+                        val filtered = people.filter {
+                            it.username.contains(search.trim(), true) ||
+                                it.userId.contains(search.trim())
+                        }
+                        if (filtered.isEmpty()) {
+                            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                Text("No people found yet.", color = Muted)
+                            }
+                        } else {
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                                items(filtered, key = { it.id }) { person ->
+                                    PersonRow(person, "Add friend") {
+                                        scope.launch {
+                                            try {
+                                                api.sendFriendRequest(me.id, person.id)
+                                                message = "Friend request sent to @${person.username}."
+                                                people = people.filterNot { it.id == person.id }
+                                            } catch (e: Exception) {
+                                                message = e.message ?: "Could not send request."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        if (requests.isEmpty()) {
+                            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                Text("No incoming requests.", color = Muted)
+                            }
+                        } else {
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                                items(requests, key = { it.id }) { request ->
+                                    val sender = people.firstOrNull { it.id == request.requesterId }
+                                    PersonRow(sender, "Accept") {
+                                        scope.launch {
+                                            try {
+                                                api.acceptRequest(request.id, me.id)
+                                                requests = requests.filterNot { it.id == request.id }
+                                                message = "Friend request accepted."
+                                            } catch (e: Exception) {
+                                                message = e.message ?: "Could not accept request."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(message, color = Muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("Messages and calls are the next build milestone.", color = Color(0xFF8F7DA8), fontSize = 10.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassPanel(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(16.dp, RoundedCornerShape(26.dp))
+            .background(Glass, RoundedCornerShape(26.dp))
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun HorizonField(
+    value: String,
+    onValue: (String) -> Unit,
+    label: String,
+    secret: Boolean,
+    keyboardType: KeyboardType = KeyboardType.Text
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValue,
+        label = { Text(label) },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Violet,
+            unfocusedBorderColor = Color(0x665F4B7D),
+            focusedLabelColor = Lilac,
+            unfocusedLabelColor = Muted,
+            focusedTextColor = Color.White,
+            unfocusedTextColor = Color.White,
+            cursorColor = Lilac
+        )
+    )
+}
+
+@Composable
+private fun GlowAvatar(seed: String, size: Int) {
+    val initials = seed.trim().take(1).uppercase().ifBlank { "H" }
+    Box(
+        modifier = Modifier
+            .size(size.dp)
+            .shadow(14.dp, CircleShape, ambientColor = Violet, spotColor = Violet)
+            .background(Brush.linearGradient(listOf(Color(0xFFB28AFF), Color(0xFF5938A7), Color(0xFF271A4A))), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(initials, color = Color.White, fontSize = (size / 2.5).sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+@Composable
+private fun PersonRow(person: Profile?, actionLabel: String, onAction: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xAA211735), RoundedCornerShape(20.dp))
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        GlowAvatar(person?.username ?: "?", 44)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(person?.displayName?.ifBlank { person.username } ?: "Horizon user", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("@${person?.username ?: "unknown"}", color = Lilac, fontSize = 12.sp)
+            Text(person?.userId ?: "Profile not loaded", color = Muted, fontSize = 10.sp)
+        }
+        OutlinedButton(onClick = onAction, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Violet)) {
+            Text(actionLabel, fontSize = 11.sp, color = Lilac)
+        }
+    }
+}

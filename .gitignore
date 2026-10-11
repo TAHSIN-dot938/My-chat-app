@@ -2,3 +2,8 @@ node_modules/
 keys.json
 .env
 .git
+
+# Android and Gradle build files
+.gradle/
+**/build/
+local.properties

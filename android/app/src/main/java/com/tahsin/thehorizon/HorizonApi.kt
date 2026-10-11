@@ -1,0 +1,247 @@
+package com.tahsin.thehorizon
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+data class Profile(
+    val id: String,
+    val userId: String,
+    val username: String,
+    val displayName: String = ""
+)
+
+data class FriendRequest(
+    val id: Long,
+    val requesterId: String,
+    val addresseeId: String,
+    val status: String
+)
+
+private data class AuthSession(
+    val userId: String,
+    val accessToken: String,
+    val refreshToken: String,
+    val expiresAt: Long
+)
+
+class HorizonApi(context: Context) {
+    private val prefs = context.getSharedPreferences("horizon_session", Context.MODE_PRIVATE)
+    private val base = BuildConfig.SUPABASE_URL.trimEnd('/')
+    private val key = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+
+    suspend fun signUp(email: String, password: String, username: String, displayName: String): Profile? =
+        withContext(Dispatchers.IO) {
+            require(username.matches(Regex("[A-Za-z0-9_]{3,20}"))) {
+                "Username must be 3–20 letters, numbers or underscores."
+            }
+            val body = JSONObject()
+                .put("email", email)
+                .put("password", password)
+                .put("data", JSONObject()
+                    .put("username", username)
+                    .put("display_name", displayName.ifBlank { username }))
+            val result = request("POST", "/auth/v1/signup", body = body)
+            val access = result.optString("access_token")
+            val user = result.optJSONObject("user") ?: result
+            val userId = user.optString("id")
+            if (access.isBlank() || userId.isBlank()) return@withContext null
+            saveSession(result)
+            loadProfile(userId)
+        }
+
+    suspend fun signIn(email: String, password: String): Profile = withContext(Dispatchers.IO) {
+        val result = request(
+            "POST", "/auth/v1/token?grant_type=password",
+            body = JSONObject().put("email", email).put("password", password)
+        )
+        saveSession(result)
+        val userId = result.optJSONObject("user")?.optString("id").orEmpty()
+        require(userId.isNotBlank()) { "Login response did not include a user ID." }
+        loadProfile(userId)
+    }
+
+    suspend fun restoreProfile(): Profile? = withContext(Dispatchers.IO) {
+        if (prefs.getString("access_token", null) == null || prefs.getString("refresh_token", null) == null) {
+            return@withContext null
+        }
+        val id = prefs.getString("user_id", null) ?: return@withContext null
+        loadProfile(id, currentToken())
+    }
+
+    fun signOut() {
+        prefs.edit().clear().apply()
+    }
+
+    suspend fun getPeople(): List<Profile> = withContext(Dispatchers.IO) {
+        val token = currentToken()
+        val json = requestArray(
+            "GET",
+            "/rest/v1/profiles?select=id,user_id,username,display_name&order=created_at.desc&limit=100",
+            token = token
+        )
+        buildList {
+            for (i in 0 until json.length()) add(json.getJSONObject(i).toProfile())
+        }
+    }
+
+    suspend fun getIncomingRequests(myProfileId: String): List<FriendRequest> = withContext(Dispatchers.IO) {
+        val token = currentToken()
+        val json = requestArray(
+            "GET",
+            "/rest/v1/friendships?select=id,requester_id,addressee_id,status&addressee_id=eq.${enc(myProfileId)}&status=eq.pending&order=created_at.desc",
+            token = token
+        )
+        buildList {
+            for (i in 0 until json.length()) {
+                val o = json.getJSONObject(i)
+                add(FriendRequest(o.getLong("id"), o.getString("requester_id"), o.getString("addressee_id"), o.getString("status")))
+            }
+        }
+    }
+
+    suspend fun sendFriendRequest(myProfileId: String, targetProfileId: String) = withContext(Dispatchers.IO) {
+        request(
+            "POST", "/rest/v1/friendships",
+            body = JSONObject()
+                .put("requester_id", myProfileId)
+                .put("addressee_id", targetProfileId)
+                .put("status", "pending"),
+            token = currentToken(),
+            prefer = "return=minimal"
+        )
+    }
+
+    suspend fun acceptRequest(requestId: Long, myProfileId: String) = withContext(Dispatchers.IO) {
+        request(
+            "PATCH",
+            "/rest/v1/friendships?id=eq.$requestId&addressee_id=eq.${enc(myProfileId)}&status=eq.pending",
+            body = JSONObject().put("status", "accepted").put("updated_at", java.time.Instant.now().toString()),
+            token = currentToken(),
+            prefer = "return=minimal"
+        )
+    }
+
+    private suspend fun loadProfile(id: String, token: String? = null): Profile {
+        val auth = token ?: currentToken()
+        val arr = requestArray(
+            "GET", "/rest/v1/profiles?select=id,user_id,username,display_name&id=eq.${enc(id)}&limit=1",
+            token = auth
+        )
+        require(arr.length() > 0) {
+            "Your account exists, but its profile is not ready yet. Try signing in again in a moment."
+        }
+        return arr.getJSONObject(0).toProfile()
+    }
+
+    private suspend fun currentToken(): String {
+        val access = prefs.getString("access_token", null)
+            ?: throw IllegalStateException("Please sign in again.")
+        val expiry = prefs.getLong("expires_at", 0L)
+        if (expiry < System.currentTimeMillis() / 1000 + 60) {
+            val refresh = prefs.getString("refresh_token", null)
+                ?: throw IllegalStateException("Your session expired. Please sign in again.")
+            val result = request(
+                "POST", "/auth/v1/token?grant_type=refresh_token",
+                body = JSONObject().put("refresh_token", refresh)
+            )
+            saveSession(result)
+            return result.optString("access_token").ifBlank {
+                throw IllegalStateException("Your session expired. Please sign in again.")
+            }
+        }
+        return access
+    }
+
+    private fun saveSession(json: JSONObject) {
+        val user = json.optJSONObject("user")
+        val access = json.optString("access_token")
+        val refresh = json.optString("refresh_token")
+        val userId = user?.optString("id").orEmpty()
+        require(access.isNotBlank() && refresh.isNotBlank() && userId.isNotBlank()) {
+            "No active session. If you just registered, confirm your email and then sign in."
+        }
+        val expiresIn = json.optLong("expires_in", 3600L)
+        prefs.edit()
+            .putString("access_token", access)
+            .putString("refresh_token", refresh)
+            .putString("user_id", userId)
+            .putLong("expires_at", System.currentTimeMillis() / 1000 + expiresIn)
+            .apply()
+    }
+
+    private fun JSONObject.toProfile() = Profile(
+        id = getString("id"),
+        userId = optString("user_id"),
+        username = optString("username"),
+        displayName = optString("display_name")
+    )
+
+    private fun requestArray(path: String, token: String): JSONArray =
+        JSONArray(requestRaw("GET", path, null, token, null))
+
+    private fun request(
+        method: String,
+        path: String,
+        body: JSONObject? = null,
+        token: String? = null,
+        prefer: String? = null
+    ): JSONObject {
+        val raw = requestRaw(method, path, body, token, prefer)
+        return if (raw.isBlank()) JSONObject() else JSONObject(raw)
+    }
+
+    private fun requestRaw(
+        method: String,
+        path: String,
+        body: JSONObject?,
+        token: String?,
+        prefer: String?
+    ): String {
+        val connection = (URL(base + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 15000
+            readTimeout = 15000
+            setRequestProperty("apikey", key)
+            setRequestProperty("Accept", "application/json")
+            if (token != null) setRequestProperty("Authorization", "Bearer $token")
+            else setRequestProperty("Authorization", "Bearer $key")
+            if (body != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
+            if (prefer != null) setRequestProperty("Prefer", prefer)
+        }
+        try {
+            if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.use { input ->
+                BufferedReader(InputStreamReader(input)).readText()
+            }.orEmpty()
+            if (code !in 200..299) {
+                val detail = try {
+                    val err = JSONObject(response)
+                    err.optString("msg").ifBlank {
+                        err.optString("message").ifBlank {
+                            err.optString("error_description").ifBlank { err.optString("error") }
+                        }
+                    }
+                } catch (_: Exception) { response.take(220) }
+                throw IllegalStateException(detail.ifBlank { "Request failed (HTTP $code)." })
+            }
+            return response
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun enc(value: String): String = URLEncoder.encode(value, Charsets.UTF_8.name())
+}
