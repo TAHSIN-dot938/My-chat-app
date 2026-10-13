@@ -129,7 +129,75 @@ class HorizonApi(context: Context) {
         )
     }
 
-    private suspend fun loadProfile(id: String, token: String? = null): Profile {
+    suspend fun getAcceptedFriends(): List<Profile> = withContext(Dispatchers.IO) {
+        val token = currentToken()
+        val json = requestArray("/rest/v1/rpc/get_accepted_friends", token)
+        buildList {
+            for (i in 0 until json.length()) {
+                add(json.getJSONObject(i).toProfile())
+            }
+        }
+    }
+
+    data class ChatMessage(
+        val id: Long,
+        val conversationId: String,
+        val senderId: String,
+        val body: String,
+        val createdAt: String
+    )
+
+    suspend fun openConversation(friendId: String): String = withContext(Dispatchers.IO) {
+        val token = currentToken()
+        val result = request(
+            "POST",
+            "/rest/v1/rpc/open_direct_conversation",
+            body = JSONObject().put("p_other_user_id", friendId),
+            token = token
+        )
+        result.optString("id").ifBlank {
+            throw IllegalStateException("Could not open conversation.")
+        }
+    }
+
+    suspend fun getMessages(conversationId: String): List<ChatMessage> = withContext(Dispatchers.IO) {
+        val token = currentToken()
+        val json = requestArray(
+            "/rest/v1/messages?select=id,conversation_id,sender_id,body,created_at&conversation_id=eq.${enc(conversationId)}&message_type=eq.text&order=created_at.asc&limit=200",
+            token
+        )
+        buildList {
+            for (i in 0 until json.length()) {
+                val o = json.getJSONObject(i)
+                add(
+                    ChatMessage(
+                        id = o.getLong("id"),
+                        conversationId = o.getString("conversation_id"),
+                        senderId = o.getString("sender_id"),
+                        body = o.optString("body"),
+                        createdAt = o.optString("created_at")
+                    )
+                )
+            }
+        }
+    }
+
+    suspend fun sendMessage(conversationId: String, senderId: String, body: String) = withContext(Dispatchers.IO) {
+        require(body.isNotBlank()) { "Message cannot be empty." }
+        require(body.length <= 5000) { "Message is too long." }
+        request(
+            "POST",
+            "/rest/v1/messages",
+            body = JSONObject()
+                .put("conversation_id", conversationId)
+                .put("sender_id", senderId)
+                .put("message_type", "text")
+                .put("body", body.trim()),
+            token = currentToken(),
+            prefer = "return=minimal"
+        )
+    }
+ private suspend fun loadProfile(id: String, token: String? = null): Profile {
         val auth = token ?: currentToken()
         val arr = requestArray(
             "/rest/v1/profiles?select=id,user_id,username,display_name&id=eq.${enc(id)}&limit=1",

@@ -47,6 +47,11 @@ private fun HorizonApp() {
     var profile by remember { mutableStateOf<Profile?>(null) }
     var people by remember { mutableStateOf<List<Profile>>(emptyList()) }
     var requests by remember { mutableStateOf<List<FriendRequest>>(emptyList()) }
+    var friends by remember { mutableStateOf<List<Profile>>(emptyList()) }
+    var selectedChat by remember { mutableStateOf<Profile?>(null) }
+    var conversationId by remember { mutableStateOf<String?>(null) }
+    var chatMessages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
+    var draft by remember { mutableStateOf("") }
     var isRegister by remember { mutableStateOf(true) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -62,6 +67,7 @@ private fun HorizonApp() {
             try {
                 people = api.getPeople().filter { it.id != current.id }
                 requests = api.getIncomingRequests(current.id)
+                friends = api.getAcceptedFriends()
             } catch (e: Exception) {
                 message = e.message ?: "Could not refresh. Check your connection."
             }
@@ -222,6 +228,7 @@ private fun HorizonApp() {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("Discover") })
                         FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("Requests ${requests.size}") })
+                        FilterChip(selected = tab == 2, onClick = { tab = 2; selectedChat = null; conversationId = null }, label = { Text("Chats") })
                         Spacer(Modifier.weight(1f))
                         TextButton(onClick = { refreshHome(me) }) { Text("Refresh", color = Lilac) }
                     }
@@ -253,7 +260,7 @@ private fun HorizonApp() {
                                 }
                             }
                         }
-                    } else {
+                    } else if (tab == 1) {
                         if (requests.isEmpty()) {
                             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                                 Text("No incoming requests.", color = Muted)
@@ -274,6 +281,86 @@ private fun HorizonApp() {
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+                    if (tab == 2) {
+                        if (selectedChat == null) {
+                            Text("Your conversations", color = Lilac, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(8.dp))
+                            if (friends.isEmpty()) {
+                                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                    Text("Accept a friend request to start chatting.", color = Muted)
+                                }
+                            } else {
+                                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                                    items(friends, key = { it.id }) { friend ->
+                                        PersonRow(friend, "Chat") {
+                                            scope.launch {
+                                                busy = true
+                                                try {
+                                                    val id = api.openConversation(friend.id)
+                                                    conversationId = id
+                                                    selectedChat = friend
+                                                    chatMessages = api.getMessages(id)
+                                                    message = "Chat opened with @${friend.username}."
+                                                } catch (e: Exception) {
+                                                    message = e.message ?: "Could not open chat."
+                                                } finally { busy = false }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = {
+                                    selectedChat = null
+                                    conversationId = null
+                                    chatMessages = emptyList()
+                                }) { Text("← Back", color = Lilac) }
+                                Text(selectedChat!!.displayName.ifBlank { selectedChat!!.username }, color = Color.White, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.weight(1f))
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        try { conversationId?.let { chatMessages = api.getMessages(it) } }
+                                        catch (e: Exception) { message = e.message ?: "Could not load messages." }
+                                    }
+                                }) { Text("Refresh", color = Lilac) }
+                            }
+                            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(chatMessages, key = { it.id }) { chat ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = if (chat.senderId == me.id) Arrangement.End else Arrangement.Start
+                                    ) {
+                                        Text(chat.body, color = Color.White, modifier = Modifier
+                                            .widthIn(max = 280.dp)
+                                            .background(if (chat.senderId == me.id) Color(0xFF5938A7) else Glass, RoundedCornerShape(16.dp))
+                                            .padding(12.dp))
+                                    }
+                                }
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(value = draft, onValueChange = { draft = it }, modifier = Modifier.weight(1f),
+                                    placeholder = { Text("Write a message…", color = Muted) }, shape = RoundedCornerShape(16.dp), maxLines = 3)
+                                Spacer(Modifier.width(8.dp))
+                                Button(enabled = draft.isNotBlank() && !busy, onClick = {
+                                    val textToSend = draft.trim()
+                                    val cid = conversationId
+                                    if (cid != null && textToSend.isNotEmpty()) {
+                                        scope.launch {
+                                            busy = true
+                                            try {
+                                                api.sendMessage(cid, me.id, textToSend)
+                                                draft = ""
+                                                chatMessages = api.getMessages(cid)
+                                                message = "Message sent."
+                                            } catch (e: Exception) { message = e.message ?: "Could not send message." }
+                                            finally { busy = false }
+                                        }
+                                    }
+                                }) { Text("Send") }
                             }
                         }
                     }
