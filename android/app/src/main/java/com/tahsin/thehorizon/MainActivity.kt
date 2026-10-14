@@ -50,7 +50,7 @@ private fun HorizonApp() {
     var friends by remember { mutableStateOf<List<Profile>>(emptyList()) }
     var selectedChat by remember { mutableStateOf<Profile?>(null) }
     var conversationId by remember { mutableStateOf<String?>(null) }
-    var chatMessages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
+    var chatMessages by remember { mutableStateOf<List<HorizonApi.ChatMessage>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
     var isRegister by remember { mutableStateOf(true) }
     var email by remember { mutableStateOf("") }
