@@ -209,6 +209,23 @@ class HorizonApi(context: Context) {
         return arr.getJSONObject(0).toProfile()
     }
 
+    suspend fun registerPushToken(userId: String, fcmToken: String) =
+        withContext(Dispatchers.IO) {
+            require(userId.isNotBlank() && fcmToken.isNotBlank()) {
+                "Invalid push token registration."
+            }
+            request(
+                method = "POST",
+                path = "/rest/v1/push_tokens?on_conflict=fcm_token",
+                body = JSONObject()
+                    .put("user_id", userId)
+                    .put("fcm_token", fcmToken)
+                    .put("platform", "android"),
+                token = currentToken(),
+                prefer = "resolution=merge-duplicates"
+            )
+        }
+
     private suspend fun currentToken(): String {
         val access = prefs.getString("access_token", null)
             ?: throw IllegalStateException("Please sign in again.")

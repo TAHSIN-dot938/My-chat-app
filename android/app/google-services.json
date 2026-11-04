@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "187800945321",
+    "project_id": "the-horizon-d0f2e",
+    "storage_bucket": "the-horizon-d0f2e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:187800945321:android:a52ea9e864f4eb9e70dfb8",
+        "android_client_info": {
+          "package_name": "com.tahsin.thehorizon"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCPl0PmcMpCoSXz_dUCImntqt6bJkhKnFQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
