@@ -4,9 +4,15 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.tween
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 private val Ink = Color(0xFF100B1D)
 private val Violet = Color(0xFF9B72FF)
@@ -38,7 +45,7 @@ private val Muted = Color(0xFFB8AACD)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { HorizonApp() }
+        setContent { HorizonRoot() }
 
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -49,6 +56,65 @@ class MainActivity : ComponentActivity() {
                 1001
             )
         }
+    }
+}
+
+
+@Composable
+private fun HorizonRoot() {
+    var showSplash by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        delay(2200)
+        showSplash = false
+    }
+
+    if (showSplash) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Ink, Color(0xFF24133D), Ink)
+                    )
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(900)) +
+                    slideInVertically(
+                        initialOffsetY = { it / 8 },
+                        animationSpec = tween(900)
+                    )
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(
+                        painter = painterResource(R.drawable.the_horizon),
+                        contentDescription = "The Horizon logo",
+                        modifier = Modifier.size(160.dp)
+                    )
+                    Spacer(Modifier.height(24.dp))
+                    Text(
+                        "THE HORIZON",
+                        color = Color.White,
+                        fontSize = 25.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 3.sp
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "XENIOS IS WELCOMING YOU",
+                        color = Lilac,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.5.sp
+                    )
+                }
+            }
+        }
+    } else {
+        HorizonApp()
     }
 }
 
@@ -153,7 +219,11 @@ private fun HorizonApp() {
                             .background(Brush.linearGradient(listOf(Violet, Color(0xFF5231A0))), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("H", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color.White)
+                        Image(
+                            painter = painterResource(R.drawable.the_horizon),
+                            contentDescription = "The Horizon logo",
+                            modifier = Modifier.fillMaxSize().padding(4.dp)
+                        )
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
@@ -224,9 +294,18 @@ private fun HorizonApp() {
                             },
                             enabled = !busy && email.contains("@") && password.length >= 6 &&
                                 (!isRegister || username.matches(Regex("[A-Za-z0-9_]{3,20}"))),
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .shadow(14.dp, RoundedCornerShape(16.dp), ambientColor = Violet.copy(alpha = 0.35f), spotColor = Violet.copy(alpha = 0.45f)),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF7545C8),
+                                contentColor = Color.White,
+                                disabledContainerColor = Color(0xFF302044),
+                                disabledContentColor = Muted
+                            )
+                            ) {
                             if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                             else Text(if (isRegister) "Create account" else "Sign in", fontWeight = FontWeight.Bold)
                         }
@@ -367,16 +446,65 @@ private fun HorizonApp() {
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = if (chat.senderId == me.id) Arrangement.End else Arrangement.Start
                                     ) {
-                                        Text(chat.body, color = Color.White, modifier = Modifier
-                                            .widthIn(max = 280.dp)
-                                            .background(if (chat.senderId == me.id) Color(0xFF5938A7) else Glass, RoundedCornerShape(16.dp))
-                                            .padding(12.dp))
+                                        val isMine = chat.senderId == me.id
+                                        val bubbleShape = RoundedCornerShape(
+                                            topStart = 18.dp,
+                                            topEnd = 18.dp,
+                                            bottomEnd = if (isMine) 5.dp else 18.dp,
+                                            bottomStart = if (isMine) 18.dp else 5.dp
+                                        )
+                                        Text(
+                                            chat.body,
+                                            color = Color.White,
+                                            modifier = Modifier
+                                                .widthIn(max = 280.dp)
+                                                .shadow(
+                                                    10.dp,
+                                                    bubbleShape,
+                                                    ambientColor = Violet.copy(alpha = 0.18f),
+                                                    spotColor = Violet.copy(alpha = 0.25f)
+                                                )
+                                                .background(
+                                                    brush = if (isMine) {
+                                                        Brush.linearGradient(
+                                                            listOf(Color(0xFF7545C8), Color(0xFF40236F))
+                                                        )
+                                                    } else {
+                                                        Brush.linearGradient(
+                                                            listOf(Color(0xCC302447), Color(0xCC1C152B))
+                                                        )
+                                                    },
+                                                    shape = bubbleShape
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (isMine) Lilac.copy(alpha = 0.45f)
+                                                    else Violet.copy(alpha = 0.28f),
+                                                    bubbleShape
+                                                )
+                                                .padding(horizontal = 14.dp, vertical = 11.dp)
+                                        )
                                     }
                                 }
                             }
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(value = draft, onValueChange = { draft = it }, modifier = Modifier.weight(1f),
-                                    placeholder = { Text("Write a message…", color = Muted) }, shape = RoundedCornerShape(16.dp), maxLines = 3)
+                                OutlinedTextField(
+                                    value = draft,
+                                    onValueChange = { draft = it },
+                                    modifier = Modifier.weight(1f),
+                                    placeholder = { Text("Write a message…", color = Muted) },
+                                    shape = RoundedCornerShape(16.dp),
+                                    maxLines = 3,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = Lilac,
+                                        unfocusedBorderColor = Violet.copy(alpha = 0.38f),
+                                        focusedContainerColor = Color(0x442F2050),
+                                        unfocusedContainerColor = Color(0x33251A3D),
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White,
+                                        cursorColor = Lilac
+                                    )
+                                )
                                 Spacer(Modifier.width(8.dp))
                                 Button(enabled = draft.isNotBlank() && !busy, onClick = {
                                     val textToSend = draft.trim()
@@ -393,7 +521,18 @@ private fun HorizonApp() {
                                             finally { busy = false }
                                         }
                                     }
-                                }) { Text("Send") }
+                                },
+                                    modifier = Modifier
+                                        .height(50.dp)
+                                        .shadow(10.dp, RoundedCornerShape(14.dp), ambientColor = Violet.copy(alpha = 0.3f), spotColor = Violet.copy(alpha = 0.4f)),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF7545C8),
+                                        contentColor = Color.White,
+                                        disabledContainerColor = Color(0xFF302044),
+                                        disabledContentColor = Muted
+                                    )
+                                ) { Text("Send", fontWeight = FontWeight.Bold) }
                             }
                         }
                     }
@@ -408,17 +547,52 @@ private fun HorizonApp() {
 
 @Composable
 private fun GlassPanel(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(16.dp, RoundedCornerShape(26.dp))
-            .background(Glass, RoundedCornerShape(26.dp))
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-        content = content
-    )
-}
+    val shape = RoundedCornerShape(26.dp)
 
+    AnimatedVisibility(
+        visible = true,
+        enter = fadeIn(animationSpec = tween(700)) +
+            slideInVertically(
+                initialOffsetY = { fullHeight -> fullHeight / 5 },
+                animationSpec = tween(700)
+            )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(
+                    elevation = 22.dp,
+                    shape = shape,
+                    ambientColor = Violet.copy(alpha = 0.22f),
+                    spotColor = Violet.copy(alpha = 0.32f)
+                )
+                .background(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xE62D1D49),
+                            Color(0xD91D1433),
+                            Color(0xE626193F)
+                        )
+                    ),
+                    shape = shape
+                )
+                .border(
+                    width = 1.dp,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Lilac.copy(alpha = 0.48f),
+                            Violet.copy(alpha = 0.22f),
+                            Color.White.copy(alpha = 0.07f)
+                        )
+                    ),
+                    shape = shape
+                )
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            content = content
+        )
+    }
+}
 @Composable
 private fun HorizonField(
     value: String,
@@ -431,14 +605,24 @@ private fun HorizonField(
         value = value,
         onValueChange = onValue,
         label = { Text(label) },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(16.dp),
+                ambientColor = Violet.copy(alpha = 0.10f),
+                spotColor = Violet.copy(alpha = 0.14f)
+            ),
         singleLine = true,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        visualTransformation = if (secret) PasswordVisualTransformation()
+            else androidx.compose.ui.text.input.VisualTransformation.None,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = Violet,
-            unfocusedBorderColor = Color(0x665F4B7D),
+            focusedBorderColor = Lilac,
+            unfocusedBorderColor = Violet.copy(alpha = 0.38f),
+            focusedContainerColor = Color(0x442F2050),
+            unfocusedContainerColor = Color(0x33251A3D),
             focusedLabelColor = Lilac,
             unfocusedLabelColor = Muted,
             focusedTextColor = Color.White,
@@ -447,39 +631,124 @@ private fun HorizonField(
         )
     )
 }
-
 @Composable
 private fun GlowAvatar(seed: String, size: Int) {
     val initials = seed.trim().take(1).uppercase().ifBlank { "H" }
+
     Box(
         modifier = Modifier
             .size(size.dp)
-            .shadow(14.dp, CircleShape, ambientColor = Violet, spotColor = Violet)
-            .background(Brush.linearGradient(listOf(Color(0xFFB28AFF), Color(0xFF5938A7), Color(0xFF271A4A))), CircleShape),
+            .shadow(
+                elevation = 20.dp,
+                shape = CircleShape,
+                ambientColor = Violet.copy(alpha = 0.55f),
+                spotColor = Violet.copy(alpha = 0.7f)
+            )
+            .background(
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color(0xFFCAA9FF),
+                        Color(0xFF8150D9),
+                        Color(0xFF382064)
+                    )
+                ),
+                shape = CircleShape
+            )
+            .border(
+                width = 1.5.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.8f),
+                        Lilac.copy(alpha = 0.45f),
+                        Violet.copy(alpha = 0.65f)
+                    )
+                ),
+                shape = CircleShape
+            ),
         contentAlignment = Alignment.Center
     ) {
-        Text(initials, color = Color.White, fontSize = (size / 2.5).sp, fontWeight = FontWeight.ExtraBold)
+        if (seed.isBlank() || seed == "?") {
+            Image(
+                painter = painterResource(R.drawable.the_horizon),
+                contentDescription = "The Horizon logo",
+                modifier = Modifier.fillMaxSize().padding((size / 5).dp)
+            )
+        } else {
+            Text(
+                initials,
+                color = Color.White,
+                fontSize = (size / 2.5).sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
     }
 }
-
 @Composable
 private fun PersonRow(person: Profile?, actionLabel: String, onAction: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color(0xAA211735), RoundedCornerShape(20.dp))
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+    val shape = RoundedCornerShape(20.dp)
+
+    AnimatedVisibility(
+        visible = true,
+        enter = fadeIn(animationSpec = tween(550)) +
+            slideInVertically(
+                initialOffsetY = { it / 6 },
+                animationSpec = tween(550)
+            )
     ) {
-        GlowAvatar(person?.username ?: "?", 44)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(person?.displayName?.ifBlank { person.username } ?: "Horizon user", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("@${person?.username ?: "unknown"}", color = Lilac, fontSize = 12.sp)
-            Text(person?.userId ?: "Profile not loaded", color = Muted, fontSize = 10.sp)
-        }
-        OutlinedButton(onClick = onAction, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Violet)) {
-            Text(actionLabel, fontSize = 11.sp, color = Lilac)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(
+                    14.dp,
+                    shape,
+                    ambientColor = Violet.copy(alpha = 0.16f),
+                    spotColor = Violet.copy(alpha = 0.24f)
+                )
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            Color(0xCC30204D),
+                            Color(0xCC1C142F),
+                            Color(0xCC281B40)
+                        )
+                    ),
+                    shape
+                )
+                .border(
+                    1.dp,
+                    Brush.linearGradient(
+                        listOf(
+                            Lilac.copy(alpha = 0.35f),
+                            Violet.copy(alpha = 0.18f),
+                            Color.White.copy(alpha = 0.06f)
+                        )
+                    ),
+                    shape
+                )
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            GlowAvatar(person?.username ?: "?", 44)
+            Spacer(Modifier.width(12.dp))
+
+            Column(Modifier.weight(1f)) {
+                Text(
+                    person?.displayName?.ifBlank { person.username } ?: "Horizon user",
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text("@${person?.username ?: "unknown"}", color = Lilac, fontSize = 12.sp)
+                Text(person?.userId ?: "Profile not loaded", color = Muted, fontSize = 10.sp)
+            }
+
+            OutlinedButton(
+                onClick = onAction,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, Violet.copy(alpha = 0.75f))
+            ) {
+                Text(actionLabel, fontSize = 11.sp, color = Lilac)
+            }
         }
     }
 }
