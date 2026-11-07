@@ -26,6 +26,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -64,53 +66,90 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun HorizonRoot() {
     var showSplash by remember { mutableStateOf(true) }
+    var showSplashContent by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        delay(2200)
+        showSplashContent = true
+        delay(3200)
         showSplash = false
     }
 
     if (showSplash) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Ink, Color(0xFF24133D), Ink)
+        Box(modifier = Modifier.fillMaxSize()) {
+
+            Image(
+                painter = painterResource(R.drawable.horizon_splash),
+                contentDescription = "Horizon cosmic background",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xCC080511),
+                                Color(0x55200F3A),
+                                Color(0xEE080511)
+                            )
+                        )
                     )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            AnimatedVisibility(
-                visible = true,
-                enter = fadeIn(animationSpec = tween(900)) +
-                    slideInVertically(
-                        initialOffsetY = { it / 8 },
-                        animationSpec = tween(900)
-                    )
+            )
+
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(
-                        painter = painterResource(R.drawable.the_horizon),
-                        contentDescription = "The Horizon logo",
-                        modifier = Modifier.size(160.dp)
-                    )
-                    Spacer(Modifier.height(24.dp))
-                    Text(
-                        "THE HORIZON",
-                        color = Color.White,
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 3.sp
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        "XENIOS IS WELCOMING YOU",
-                        color = Lilac,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.5.sp
-                    )
+                AnimatedVisibility(
+                    visible = showSplashContent,
+                    enter = fadeIn(animationSpec = tween(1100)) +
+                        slideInVertically(
+                            initialOffsetY = { it / 5 },
+                            animationSpec = tween(1100)
+                        )
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.the_horizon),
+                            contentDescription = "The Horizon logo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(154.dp)
+                                .shadow(28.dp, CircleShape)
+                                .clip(CircleShape)
+                                .border(
+                                    2.dp,
+                                    Brush.linearGradient(
+                                        listOf(Lilac, Violet, Color.White)
+                                    ),
+                                    CircleShape
+                                )
+                        )
+
+                        Spacer(Modifier.height(28.dp))
+
+                        Text(
+                            "THE HORIZON",
+                            color = Color.White,
+                            fontSize = 27.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 4.sp
+                        )
+
+                        Spacer(Modifier.height(14.dp))
+
+                        Text(
+                            "XENIOS WELCOMEING YOU",
+                            color = Lilac,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 2.sp
+                        )
+                    }
                 }
             }
         }
