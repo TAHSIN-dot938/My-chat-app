@@ -5,7 +5,11 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.tween
 import androidx.activity.ComponentActivity
@@ -18,6 +22,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -32,6 +38,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -239,19 +246,44 @@ private fun HorizonApp() {
             error = Color(0xFFFF8CBA)
         )
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color(0xFF24133E), Ink, Color(0xFF090711))))
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Image(
+                painter = painterResource(R.drawable.cosmic_nebula),
+                contentDescription = "Cosmic Horizon wallpaper",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xCC10091D),
+                                Color(0xAA160D28),
+                                Color(0xE6100B1D)
+                            )
+                        )
+                    )
+            )
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .padding(horizontal = 18.dp, vertical = 12.dp)
+                    .then(
+                        if (profile == null) {
+                            Modifier
+                                .verticalScroll(rememberScrollState())
+                                .imePadding()
+                        } else Modifier
+                    )
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (profile != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
                             .size(44.dp)
@@ -262,7 +294,11 @@ private fun HorizonApp() {
                         Image(
                             painter = painterResource(R.drawable.the_horizon),
                             contentDescription = "The Horizon logo",
-                            modifier = Modifier.fillMaxSize().padding(4.dp)
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(4.dp)
+                                .clip(CircleShape),
+                            contentScale = ContentScale.Fit
                         )
                     }
                     Spacer(Modifier.width(12.dp))
@@ -279,12 +315,128 @@ private fun HorizonApp() {
                             message = "You have signed out."
                         }) { Text("Sign out", color = Lilac) }
                     }
+                    }
                 }
 
                 Spacer(Modifier.height(22.dp))
 
                 if (profile == null) {
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn(tween(850)) + slideInVertically(
+                            initialOffsetY = { it / 4 },
+                            animationSpec = tween(850)
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(94.dp)
+                                    .shadow(
+                                        28.dp,
+                                        CircleShape,
+                                        ambientColor = Violet.copy(alpha = 0.55f),
+                                        spotColor = Lilac.copy(alpha = 0.65f)
+                                    )
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(
+                                                Color(0xFFB99AFF),
+                                                Color(0xFF7043C5),
+                                                Color(0xFF281747)
+                                            )
+                                        ),
+                                        CircleShape
+                                    )
+                                    .border(
+                                        1.5.dp,
+                                        Brush.linearGradient(
+                                            listOf(Color.White, Lilac, Violet)
+                                        ),
+                                        CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(R.drawable.the_horizon),
+                                    contentDescription = "The Horizon",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier
+                                        .size(78.dp)
+                                        .clip(CircleShape)
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                "THE HORIZON",
+                                color = Color.White,
+                                fontSize = 23.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 3.sp
+                            )
+                            Spacer(Modifier.height(5.dp))
+                            Text(
+                                "Connect  •  Chat  •  Belong",
+                                color = Lilac,
+                                fontSize = 12.sp,
+                                letterSpacing = 1.sp
+                            )
+                            Spacer(Modifier.height(22.dp))
+                        }
+                    }
+
+                    val createTabColor by animateColorAsState(
+                        targetValue = if (isRegister) Color(0xFF7545C8) else Color(0x44251A3D),
+                        animationSpec = tween(250),
+                        label = "createTabColor"
+                    )
+                    val signInTabColor by animateColorAsState(
+                        targetValue = if (!isRegister) Color(0xFF7545C8) else Color(0x44251A3D),
+                        animationSpec = tween(250),
+                        label = "signInTabColor"
+                    )
+
                     GlassPanel {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    isRegister = true
+                                    message = "A calmer place to connect."
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(13.dp),
+                                contentPadding = PaddingValues(vertical = 12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = createTabColor,
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text("Create account", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+
+                            Button(
+                                onClick = {
+                                    isRegister = false
+                                    message = "Welcome back to Horizon."
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(13.dp),
+                                contentPadding = PaddingValues(vertical = 12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = signInTabColor,
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text("Sign in", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Spacer(Modifier.height(18.dp))
                         Text(
                             if (isRegister) "Find your people." else "Welcome back.",
                             fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White
@@ -296,11 +448,25 @@ private fun HorizonApp() {
                             color = Muted, fontSize = 14.sp
                         )
                         Spacer(Modifier.height(20.dp))
-                        if (isRegister) {
-                            HorizonField(username, { username = it }, "Username", false)
-                            Spacer(Modifier.height(10.dp))
-                            HorizonField(displayName, { displayName = it }, "Display name (optional)", false)
-                            Spacer(Modifier.height(10.dp))
+                        AnimatedVisibility(
+                            visible = isRegister,
+                            enter = fadeIn(tween(350)) +
+                                slideInVertically(
+                                    initialOffsetY = { it / 5 },
+                                    animationSpec = tween(350)
+                                ),
+                            exit = fadeOut(tween(220)) +
+                                slideOutVertically(
+                                    targetOffsetY = { it / 6 },
+                                    animationSpec = tween(220)
+                                )
+                        ) {
+                            Column {
+                                HorizonField(username, { username = it }, "Username", false)
+                                Spacer(Modifier.height(10.dp))
+                                HorizonField(displayName, { displayName = it }, "Display name (optional)", false)
+                                Spacer(Modifier.height(10.dp))
+                            }
                         }
                         HorizonField(email, { email = it }, "Email", false, KeyboardType.Email)
                         Spacer(Modifier.height(10.dp))
@@ -349,20 +515,48 @@ private fun HorizonApp() {
                             if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                             else Text(if (isRegister) "Create account" else "Sign in", fontWeight = FontWeight.Bold)
                         }
-                        TextButton(
-                            onClick = { isRegister = !isRegister; message = "A calmer place to connect." },
-                            modifier = Modifier.fillMaxWidth()
+                        AnimatedVisibility(
+                            visible = message.isNotBlank(),
+                            enter = fadeIn(tween(250)) + slideInVertically(
+                                initialOffsetY = { it / 3 },
+                                animationSpec = tween(250)
+                            ),
+                            exit = fadeOut(tween(180)) + slideOutVertically(
+                                targetOffsetY = { it / 4 },
+                                animationSpec = tween(180)
+                            )
                         ) {
                             Text(
-                                if (isRegister) "Already have an account? Sign in"
-                                else "New to Horizon? Create account",
-                                color = Lilac
+                                message,
+                                color = when {
+                                    message.contains("error", true) ||
+                                        message.contains("invalid", true) ||
+                                        message.contains("failed", true) -> Color(0xFFFF9ABD)
+                                    message.startsWith("Account created") ||
+                                        message.startsWith("Welcome to") -> Color(0xFF9FE8C5)
+                                    else -> Muted
+                                },
+                                fontSize = 12.sp
                             )
                         }
-                        Text(message, color = if (message.contains("error", true) || message.contains("invalid", true)) Color(0xFFFF9ABD) else Muted, fontSize = 12.sp)
                     }
                     Spacer(Modifier.height(14.dp))
-                    Text("PRIVATE BY DESIGN  •  BUILT FOR REAL CONNECTIONS", color = Color(0xFF8F7DA8), fontSize = 9.sp, letterSpacing = 1.sp)
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn(tween(650)) + slideInVertically(
+                            initialOffsetY = { it / 3 },
+                            animationSpec = tween(650)
+                        )
+                    ) {
+                        Text(
+                            "PRIVATE BY DESIGN  •  BUILT FOR REAL CONNECTIONS",
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFFAA98C5),
+                            fontSize = 9.sp,
+                            letterSpacing = 1.1.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 } else {
                     val me = profile!!
                     GlassPanel {
@@ -599,6 +793,7 @@ private fun GlassPanel(content: @Composable ColumnScope.() -> Unit) {
     ) {
         Column(
             modifier = Modifier
+                .animateContentSize(animationSpec = tween(300))
                 .fillMaxWidth()
                 .shadow(
                     elevation = 22.dp,
