@@ -851,7 +851,6 @@ private fun HorizonApp() {
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7545C8), contentColor = Color.White, disabledContainerColor = Color(0xFF302044), disabledContentColor = Muted)
                                 ) { Text("Send", fontWeight = FontWeight.Bold) }
                             }
-                            }
                         }
                     } else if (tab == 3) {
                         GlassPanel {
