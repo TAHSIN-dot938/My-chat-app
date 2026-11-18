@@ -1055,7 +1055,7 @@ private fun HorizonApp() {
                                     modifier = Modifier.weight(1f), enabled = !busy, shape = RoundedCornerShape(12.dp)
                                 ) { Text("Change cover", fontSize = 11.sp) }
                                 OutlinedButton(
-                                    onClick = { imageUploadTarget = "avatar"; imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                    onClick = { imageUploadTarget = "avatar"; imagePicker.launch("image/*") },
                                     modifier = Modifier.weight(1f), enabled = !busy, shape = RoundedCornerShape(12.dp)
                                 ) { Text("Change profile photo", fontSize = 11.sp) }
                             }
