@@ -21,7 +21,6 @@ import com.canhub.cropper.CropImageContractOptions
 import com.canhub.cropper.CropImageOptions
 import com.canhub.cropper.CropImageView
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
@@ -330,7 +329,7 @@ private fun HorizonApp() {
     }
 
     val imagePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
+        contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
             val isAvatar = imageUploadTarget == "avatar"
@@ -1052,7 +1051,7 @@ private fun HorizonApp() {
                             Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                 OutlinedButton(
-                                    onClick = { imageUploadTarget = "cover"; imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                    onClick = { imageUploadTarget = "cover"; imagePicker.launch("image/*") },
                                     modifier = Modifier.weight(1f), enabled = !busy, shape = RoundedCornerShape(12.dp)
                                 ) { Text("Change cover", fontSize = 11.sp) }
                                 OutlinedButton(
