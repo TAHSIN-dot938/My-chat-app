@@ -19,6 +19,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -187,6 +188,13 @@ private fun HorizonApp() {
     var tab by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("A calmer place to connect.") }
+    var viewingProfile by remember { mutableStateOf<Profile?>(null) }
+    var bioDraft by remember { mutableStateOf("") }
+    var displayNameDraft by remember { mutableStateOf("") }
+    var compactUi by remember { mutableStateOf(context.getSharedPreferences("horizon_appearance", 0).getBoolean("compact_ui", false)) }
+    var wallpaperStyle by remember { mutableIntStateOf(context.getSharedPreferences("horizon_appearance", 0).getInt("wallpaper_style", 0)) }
+    val appearancePrefs = remember { context.getSharedPreferences("horizon_appearance", 0) }
+    LaunchedEffect(profile?.id) { profile?.let { bioDraft = it.bio; displayNameDraft = it.displayName } }
 
     fun refreshHome(current: Profile) {
         scope.launch {
@@ -265,7 +273,7 @@ private fun HorizonApp() {
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Image(
-                painter = painterResource(R.drawable.cosmic_nebula),
+                painter = painterResource(if (wallpaperStyle == 0) R.drawable.cosmic_nebula else R.drawable.horizon_splash),
                 contentDescription = "Cosmic Horizon wallpaper",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -290,7 +298,7 @@ private fun HorizonApp() {
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = 18.dp, vertical = 12.dp)
+                    .padding(horizontal = if (compactUi) 12.dp else 18.dp, vertical = if (compactUi) 8.dp else 12.dp)
                     .then(
                         if (profile == null) {
                             Modifier
@@ -599,7 +607,32 @@ private fun HorizonApp() {
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    if (tab == 0) {
+                    if (viewingProfile != null) {
+                        val viewed = viewingProfile!!
+                        GlassPanel {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { viewingProfile = null }) { Text("← Back", color = Lilac) }
+                                Spacer(Modifier.weight(1f))
+                                Text("HORIZON PROFILE", color = Lilac, fontSize = 10.sp, letterSpacing = 1.4.sp)
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                GlowAvatar(viewed.username, 76)
+                                Spacer(Modifier.width(16.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(viewed.displayName.ifBlank { viewed.username }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                    Text("@${viewed.username}", color = Lilac, fontSize = 13.sp)
+                                }
+                            }
+                            Spacer(Modifier.height(20.dp))
+                            Text("ABOUT", color = Lilac, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            Spacer(Modifier.height(7.dp))
+                            Text(viewed.bio.ifBlank { "This user has not added a bio yet." }, color = if (viewed.bio.isBlank()) Muted else Color.White, fontSize = 14.sp)
+                            Spacer(Modifier.height(18.dp))
+                            Text("HORIZON ID", color = Muted, fontSize = 10.sp, letterSpacing = 1.4.sp)
+                            Text(viewed.userId, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    } else if (tab == 0) {
                         GlassPanel {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
@@ -629,7 +662,7 @@ private fun HorizonApp() {
                         } else {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                                 items(filtered, key = { it.id }) { person ->
-                                    PersonRow(person, "Add friend") {
+                                    PersonRow(person, "Add friend", onOpen = { viewingProfile = person }) {
                                         scope.launch {
                                             try {
                                                 api.sendFriendRequest(me.id, person.id)
@@ -652,7 +685,7 @@ private fun HorizonApp() {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                                 items(requests, key = { it.id }) { request ->
                                     val sender = people.firstOrNull { it.id == request.requesterId }
-                                    PersonRow(sender, "Accept") {
+                                    PersonRow(sender, "Accept", onOpen = { if (sender != null) viewingProfile = sender }) {
                                         scope.launch {
                                             try {
                                                 api.acceptRequest(request.id, me.id)
@@ -677,7 +710,7 @@ private fun HorizonApp() {
                             } else {
                                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                                     items(friends, key = { it.id }) { friend ->
-                                        PersonRow(friend, "Chat") {
+                                        PersonRow(friend, "Chat", onOpen = { viewingProfile = friend }) {
                                             scope.launch {
                                                 busy = true
                                                 try {
@@ -825,7 +858,38 @@ private fun HorizonApp() {
                             Spacer(Modifier.height(5.dp))
                             Text(me.userId, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(14.dp))
-                            Text("Your account is ready. Your Horizon identity stays yours.", color = Muted, fontSize = 13.sp)
+                            Text("ABOUT YOU", color = Lilac, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                            Spacer(Modifier.height(7.dp))
+                            OutlinedTextField(value = displayNameDraft, onValueChange = { displayNameDraft = it.take(40) }, modifier = Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true)
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(value = bioDraft, onValueChange = { bioDraft = it.take(160) }, modifier = Modifier.fillMaxWidth(), label = { Text("Bio · up to 160 characters") }, minLines = 3, maxLines = 4)
+                            Text("${bioDraft.length}/160", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
+                            Button(onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try { api.updateProfile(me.id, displayNameDraft, bioDraft); profile = api.getProfile(me.id); message = "Profile updated." }
+                                    catch (e: Exception) { message = e.message ?: "Could not update profile." }
+                                    finally { busy = false }
+                                }
+                            }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7545C8)), shape = RoundedCornerShape(14.dp)) { Text("Save profile") }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        GlassPanel {
+                            Text("CUSTOMIZE YOUR HORIZON", color = Lilac, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                            Spacer(Modifier.height(12.dp))
+                            Text("Background", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("Cosmic Nebula", "Deep Space").forEachIndexed { index, label ->
+                                    FilterChip(selected = wallpaperStyle == index, onClick = { wallpaperStyle = index; appearancePrefs.edit().putInt("wallpaper_style", index).apply() }, label = { Text(label, fontSize = 11.sp) })
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Compact layout", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text("Reduce spacing across screens", color = Muted, fontSize = 11.sp)
+                                }
+                                Switch(checked = compactUi, onCheckedChange = { compactUi = it; appearancePrefs.edit().putBoolean("compact_ui", it).apply() })
+                            }
                         }
                         Spacer(Modifier.height(14.dp))
                         GlassPanel {
@@ -1072,7 +1136,7 @@ private fun GlowAvatar(seed: String, size: Int) {
     }
 }
 @Composable
-private fun PersonRow(person: Profile?, actionLabel: String, onAction: () -> Unit) {
+private fun PersonRow(person: Profile?, actionLabel: String, onOpen: () -> Unit = {}, onAction: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
 
     AnimatedVisibility(
@@ -1086,6 +1150,7 @@ private fun PersonRow(person: Profile?, actionLabel: String, onAction: () -> Uni
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .clickable(enabled = person != null, onClick = onOpen)
                 .shadow(
                     14.dp,
                     shape,
