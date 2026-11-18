@@ -22,6 +22,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -636,20 +637,45 @@ private fun HorizonApp() {
                         GlassPanel {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("Welcome back,", color = Muted, fontSize = 12.sp)
-                                    Text(
-                                        me.displayName.ifBlank { me.username },
-                                        color = Color.White,
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text("Your world, a little closer.", color = Lilac, fontSize = 11.sp)
+                                    Text("YOUR HORIZON", color = Lilac, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                                    Spacer(Modifier.height(5.dp))
+                                    Text("Welcome back, ${me.displayName.ifBlank { me.username }}", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text("Find your people. Start a conversation.", color = Muted, fontSize = 11.sp)
                                 }
-                                GlowAvatar(me.username, 48)
+                                GlowAvatar(me.username, 54)
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Surface(color = Color(0x553F2B67), shape = RoundedCornerShape(12.dp)) {
+                                    Text("${friends.size} friends", color = Lilac, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                                }
+                                Surface(color = Color(0x553F2B67), shape = RoundedCornerShape(12.dp)) {
+                                    Text("${requests.size} requests", color = Lilac, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                                }
+                            }
+                        }
+                        if (friends.isNotEmpty()) {
+                            Spacer(Modifier.height(16.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("YOUR CIRCLE", color = Lilac, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                                Spacer(Modifier.weight(1f))
+                                TextButton(onClick = { tab = 2 }) { Text("Open chats", color = Muted, fontSize = 11.sp) }
+                            }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+                                items(friends, key = { it.id }) { friend ->
+                                    Column(modifier = Modifier.width(76.dp).clickable { viewingProfile = friend }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                        GlowAvatar(friend.username, 52)
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(friend.displayName.ifBlank { friend.username }, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
                             }
                         }
                         Spacer(Modifier.height(12.dp))
-                        HorizonField(search, { search = it }, "Search username or Horizon ID", false)
+                        Text("DISCOVER PEOPLE", color = Lilac, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                        Spacer(Modifier.height(8.dp))
+                        HorizonField(search, { search = it }, "Search by username or 14-digit Horizon ID", false)
                         Spacer(Modifier.height(8.dp))
                         val filtered = people.filter {
                             it.username.contains(search.trim(), true) ||
@@ -728,65 +754,66 @@ private fun HorizonApp() {
                                 }
                             }
                         } else {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = {
-                                    selectedChat = null
-                                    conversationId = null
-                                    chatMessages = emptyList()
-                                }) { Text("← Back", color = Lilac) }
-                                Text(selectedChat!!.displayName.ifBlank { selectedChat!!.username }, color = Color.White, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.weight(1f))
-                                TextButton(onClick = {
-                                    scope.launch {
-                                        try { conversationId?.let { chatMessages = api.getMessages(it) } }
-                                        catch (e: Exception) { message = e.message ?: "Could not load messages." }
+                            GlassPanel {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = { viewingProfile = selectedChat }) {
+                                        GlowAvatar(selectedChat!!.username, 42)
                                     }
-                                }) { Text("Refresh", color = Lilac) }
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(selectedChat!!.displayName.ifBlank { selectedChat!!.username }, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("@${selectedChat!!.username} · View profile", color = Muted, fontSize = 10.sp)
+                                    }
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            try { conversationId?.let { chatMessages = api.getMessages(it) } }
+                                            catch (e: Exception) { message = e.message ?: "Could not load messages." }
+                                        }
+                                    }) { Text("↻", color = Lilac, fontSize = 20.sp) }
+                                    TextButton(onClick = {
+                                        selectedChat = null
+                                        conversationId = null
+                                        chatMessages = emptyList()
+                                    }) { Text("Back", color = Lilac, fontSize = 11.sp) }
+                                }
                             }
-                            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(chatMessages, key = { it.id }) { chat ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = if (chat.senderId == me.id) Arrangement.End else Arrangement.Start
-                                    ) {
-                                        val isMine = chat.senderId == me.id
-                                        val bubbleShape = RoundedCornerShape(
-                                            topStart = 18.dp,
-                                            topEnd = 18.dp,
-                                            bottomEnd = if (isMine) 5.dp else 18.dp,
-                                            bottomStart = if (isMine) 18.dp else 5.dp
-                                        )
-                                        Text(
-                                            chat.body,
-                                            color = Color.White,
-                                            modifier = Modifier
-                                                .widthIn(max = 280.dp)
-                                                .shadow(
-                                                    10.dp,
-                                                    bubbleShape,
-                                                    ambientColor = Violet.copy(alpha = 0.18f),
-                                                    spotColor = Violet.copy(alpha = 0.25f)
-                                                )
-                                                .background(
-                                                    brush = if (isMine) {
-                                                        Brush.linearGradient(
-                                                            listOf(Color(0xFF7545C8), Color(0xFF40236F))
-                                                        )
-                                                    } else {
-                                                        Brush.linearGradient(
-                                                            listOf(Color(0xCC302447), Color(0xCC1C152B))
-                                                        )
-                                                    },
-                                                    shape = bubbleShape
-                                                )
-                                                .border(
-                                                    1.dp,
-                                                    if (isMine) Lilac.copy(alpha = 0.45f)
-                                                    else Violet.copy(alpha = 0.28f),
-                                                    bubbleShape
-                                                )
-                                                .padding(horizontal = 14.dp, vertical = 11.dp)
-                                        )
+                            if (chatMessages.isEmpty()) {
+                                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        GlowAvatar(selectedChat!!.username, 58)
+                                        Spacer(Modifier.height(12.dp))
+                                        Text("A new conversation starts here.", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        Text("Send a message to say hello.", color = Muted, fontSize = 12.sp)
+                                    }
+                                }
+                            } else {
+                                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(chatMessages, key = { it.id }) { chat ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = if (chat.senderId == me.id) Arrangement.End else Arrangement.Start
+                                        ) {
+                                            val isMine = chat.senderId == me.id
+                                            val bubbleShape = RoundedCornerShape(
+                                                topStart = 18.dp, topEnd = 18.dp,
+                                                bottomEnd = if (isMine) 5.dp else 18.dp,
+                                                bottomStart = if (isMine) 18.dp else 5.dp
+                                            )
+                                            Text(
+                                                chat.body,
+                                                color = Color.White,
+                                                modifier = Modifier
+                                                    .widthIn(max = 280.dp)
+                                                    .shadow(10.dp, bubbleShape, ambientColor = Violet.copy(alpha = 0.18f), spotColor = Violet.copy(alpha = 0.25f))
+                                                    .background(
+                                                        brush = if (isMine) Brush.linearGradient(listOf(Color(0xFF7545C8), Color(0xFF40236F)))
+                                                        else Brush.linearGradient(listOf(Color(0xCC302447), Color(0xCC1C152B))),
+                                                        shape = bubbleShape
+                                                    )
+                                                    .border(1.dp, if (isMine) Lilac.copy(alpha = 0.45f) else Violet.copy(alpha = 0.28f), bubbleShape)
+                                                    .padding(horizontal = 14.dp, vertical = 11.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -799,13 +826,9 @@ private fun HorizonApp() {
                                     shape = RoundedCornerShape(16.dp),
                                     maxLines = 3,
                                     colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = Lilac,
-                                        unfocusedBorderColor = Violet.copy(alpha = 0.38f),
-                                        focusedContainerColor = Color(0x442F2050),
-                                        unfocusedContainerColor = Color(0x33251A3D),
-                                        focusedTextColor = Color.White,
-                                        unfocusedTextColor = Color.White,
-                                        cursorColor = Lilac
+                                        focusedBorderColor = Lilac, unfocusedBorderColor = Violet.copy(alpha = 0.38f),
+                                        focusedContainerColor = Color(0x442F2050), unfocusedContainerColor = Color(0x33251A3D),
+                                        focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Lilac
                                     )
                                 )
                                 Spacer(Modifier.width(8.dp))
@@ -824,20 +847,10 @@ private fun HorizonApp() {
                                             finally { busy = false }
                                         }
                                     }
-                                },
-                                    modifier = Modifier
-                                        .height(50.dp)
-                                        .shadow(10.dp, RoundedCornerShape(14.dp), ambientColor = Violet.copy(alpha = 0.3f), spotColor = Violet.copy(alpha = 0.4f)),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFF7545C8),
-                                        contentColor = Color.White,
-                                        disabledContainerColor = Color(0xFF302044),
-                                        disabledContentColor = Muted
-                                    )
+                                }, modifier = Modifier.height(50.dp), shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7545C8), contentColor = Color.White, disabledContainerColor = Color(0xFF302044), disabledContentColor = Muted)
                                 ) { Text("Send", fontWeight = FontWeight.Bold) }
                             }
-                        }
                     } else if (tab == 3) {
                         GlassPanel {
                             Row(verticalAlignment = Alignment.CenterVertically) {
