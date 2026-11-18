@@ -302,7 +302,7 @@ private fun HorizonApp() {
         scope.launch {
             busy = true
             try {
-                api.uploadProfileImage(current.id, current.id, uri, target)
+                api.uploadProfileImage(current.id, current.userId, uri, target)
                 profile = api.getProfile(current.id)
                 message = if (target == "avatar") "Profile photo updated." else "Cover photo updated."
             } catch (e: Exception) {
