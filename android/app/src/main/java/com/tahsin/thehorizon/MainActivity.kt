@@ -123,7 +123,7 @@ private fun HorizonRoot() {
                         Image(
                             painter = painterResource(R.drawable.the_horizon),
                             contentDescription = "The Horizon logo",
-                            contentScale = ContentScale.Crop,
+                            contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .size(154.dp)
                                 .shadow(28.dp, CircleShape)
@@ -150,7 +150,7 @@ private fun HorizonRoot() {
                         Spacer(Modifier.height(14.dp))
 
                         Text(
-                            "XENIOS WELCOMEING YOU",
+                            "XENIOS IS WELCOMING YOU",
                             color = Lilac,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
@@ -233,6 +233,23 @@ private fun HorizonApp() {
                     }
                 }
             }
+    }
+
+    // Keep the active conversation fresh while the chat screen is open.
+    // Leaving the chat cancels this polling loop automatically.
+    LaunchedEffect(conversationId) {
+        val activeConversation = conversationId ?: return@LaunchedEffect
+        while (true) {
+            delay(2500)
+            try {
+                val latestMessages = api.getMessages(activeConversation)
+                if (conversationId == activeConversation) {
+                    chatMessages = latestMessages
+                }
+            } catch (_: Exception) {
+                // Temporary network failures should not interrupt the chat.
+            }
+        }
     }
 
     MaterialTheme(
@@ -772,7 +789,7 @@ private fun HorizonApp() {
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(message, color = Muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("Messages and calls are the next build milestone.", color = Color(0xFF8F7DA8), fontSize = 10.sp)
+                    Text("Voice/image messaging and calls are the next build milestone.", color = Color(0xFF8F7DA8), fontSize = 10.sp)
                 }
             }
         }
