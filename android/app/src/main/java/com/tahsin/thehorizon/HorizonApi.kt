@@ -15,7 +15,9 @@ data class Profile(
     val id: String,
     val userId: String,
     val username: String,
-    val displayName: String = ""
+    val displayName: String = "",
+    val avatarUrl: String = "",
+    val bio: String = ""
 )
 
 data class FriendRequest(
@@ -84,12 +86,36 @@ class HorizonApi(context: Context) {
         val token = currentToken()
         val json = requestArray(
 
-            "/rest/v1/profiles?select=id,user_id,username,display_name&order=created_at.desc&limit=100",
+            "/rest/v1/profiles?select=id,user_id,username,display_name,avatar_url,bio&order=created_at.desc&limit=100",
             token = token
         )
         buildList {
             for (i in 0 until json.length()) add(json.getJSONObject(i).toProfile())
         }
+    }
+
+    suspend fun getProfile(profileId: String): Profile = withContext(Dispatchers.IO) {
+        val json = requestArray(
+            "/rest/v1/profiles?select=id,user_id,username,display_name,avatar_url,bio&id=eq.${enc(profileId)}&limit=1",
+            token = currentToken()
+        )
+        require(json.length() > 0) { "Profile not found." }
+        json.getJSONObject(0).toProfile()
+    }
+
+    suspend fun updateProfile(profileId: String, displayName: String, bio: String) = withContext(Dispatchers.IO) {
+        require(displayName.length <= 40) { "Display name must be 40 characters or fewer." }
+        require(bio.length <= 160) { "Bio must be 160 characters or fewer." }
+        request(
+            "PATCH",
+            "/rest/v1/profiles?id=eq.${enc(profileId)}",
+            body = JSONObject()
+                .put("display_name", displayName.trim())
+                .put("bio", bio.trim())
+                .put("updated_at", java.time.Instant.now().toString()),
+            token = currentToken(),
+            prefer = "return=minimal"
+        )
     }
 
     suspend fun getIncomingRequests(myProfileId: String): List<FriendRequest> = withContext(Dispatchers.IO) {
@@ -200,7 +226,7 @@ class HorizonApi(context: Context) {
  private suspend fun loadProfile(id: String, token: String? = null): Profile {
         val auth = token ?: currentToken()
         val arr = requestArray(
-            "/rest/v1/profiles?select=id,user_id,username,display_name&id=eq.${enc(id)}&limit=1",
+            "/rest/v1/profiles?select=id,user_id,username,display_name,avatar_url,bio&id=eq.${enc(id)}&limit=1",
             token = auth
         )
         require(arr.length() > 0) {
@@ -266,7 +292,9 @@ class HorizonApi(context: Context) {
         id = getString("id"),
         userId = optString("user_id"),
         username = optString("username"),
-        displayName = optString("display_name")
+        displayName = optString("display_name"),
+        avatarUrl = optString("avatar_url"),
+        bio = optString("bio")
     )
 
     private fun requestArray(path: String, token: String): JSONArray =
