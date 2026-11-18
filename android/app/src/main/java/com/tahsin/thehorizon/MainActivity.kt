@@ -323,15 +323,6 @@ private fun HorizonApp() {
                         Text("THE HORIZON", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
                         Text("your world, a little closer", color = Muted, fontSize = 11.sp)
                     }
-                    if (profile != null) {
-                        TextButton(onClick = {
-                            api.signOut()
-                            profile = null
-                            people = emptyList()
-                            requests = emptyList()
-                            message = "You have signed out."
-                        }) { Text("Sign out", color = Lilac) }
-                    }
                     }
                 }
 
@@ -576,26 +567,55 @@ private fun HorizonApp() {
                     }
                 } else {
                     val me = profile!!
-                    GlassPanel {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            GlowAvatar(me.username, 56)
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(me.displayName.ifBlank { me.username }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                Text("@${me.username}", color = Lilac, fontSize = 13.sp)
-                                Text("Horizon ID  ${me.userId}", color = Muted, fontSize = 11.sp)
-                            }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                when (tab) {
+                                    0 -> "Discover"
+                                    1 -> "Friend requests"
+                                    2 -> if (selectedChat == null) "Messages" else "Conversation"
+                                    else -> "Your profile"
+                                },
+                                color = Color.White,
+                                fontSize = 25.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                when (tab) {
+                                    0 -> "Find people in your Horizon."
+                                    1 -> "${requests.size} pending requests"
+                                    2 -> "Your conversations, all in one place."
+                                    else -> "Your identity across Horizon."
+                                },
+                                color = Muted,
+                                fontSize = 12.sp
+                            )
+                        }
+                        TextButton(onClick = { refreshHome(me) }) {
+                            Text("↻", color = Lilac, fontSize = 22.sp)
                         }
                     }
-                    Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("Discover") })
-                        FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("Requests ${requests.size}") })
-                        FilterChip(selected = tab == 2, onClick = { tab = 2; selectedChat = null; conversationId = null }, label = { Text("Chats") })
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { refreshHome(me) }) { Text("Refresh", color = Lilac) }
-                    }
+                    Spacer(Modifier.height(12.dp))
                     if (tab == 0) {
+                        GlassPanel {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Welcome back,", color = Muted, fontSize = 12.sp)
+                                    Text(
+                                        me.displayName.ifBlank { me.username },
+                                        color = Color.White,
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text("Your world, a little closer.", color = Lilac, fontSize = 11.sp)
+                                }
+                                GlowAvatar(me.username, 48)
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
                         HorizonField(search, { search = it }, "Search username or Horizon ID", false)
                         Spacer(Modifier.height(8.dp))
                         val filtered = people.filter {
@@ -647,7 +667,7 @@ private fun HorizonApp() {
                             }
                         }
                     }
-                    if (tab == 2) {
+                    } else if (tab == 2) {
                         if (selectedChat == null) {
                             Text("Your conversations", color = Lilac, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
@@ -787,9 +807,127 @@ private fun HorizonApp() {
                             }
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(message, color = Muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("Voice/image messaging and calls are the next build milestone.", color = Color(0xFF8F7DA8), fontSize = 10.sp)
+                    } else if (tab == 3) {
+                        GlassPanel {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                GlowAvatar(me.username, 72)
+                                Spacer(Modifier.width(16.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        me.displayName.ifBlank { me.username },
+                                        color = Color.White,
+                                        fontSize = 21.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text("@${me.username}", color = Lilac, fontSize = 13.sp)
+                                }
+                            }
+                            Spacer(Modifier.height(18.dp))
+                            Text("HORIZON ID", color = Muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                            Spacer(Modifier.height(5.dp))
+                            Text(me.userId, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(14.dp))
+                            Text("Your account is ready. Your Horizon identity stays yours.", color = Muted, fontSize = 13.sp)
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        GlassPanel {
+                            Text("ACCOUNT", color = Lilac, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                            Spacer(Modifier.height(12.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Friends", color = Muted, modifier = Modifier.weight(1f))
+                                Text(friends.size.toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Pending requests", color = Muted, modifier = Modifier.weight(1f))
+                                Text(requests.size.toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        OutlinedButton(
+                            onClick = {
+                                api.signOut()
+                                profile = null
+                                people = emptyList()
+                                requests = emptyList()
+                                friends = emptyList()
+                                selectedChat = null
+                                conversationId = null
+                                message = "You have signed out."
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, Color(0xFFFF8CBA).copy(alpha = 0.55f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFA8C8))
+                        ) {
+                            Text("Sign out")
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(message, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    NavigationBar(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        containerColor = Color(0xE9161028),
+                        contentColor = Lilac,
+                        tonalElevation = 0.dp
+                    ) {
+                        NavigationBarItem(
+                            selected = tab == 0,
+                            onClick = { tab = 0; selectedChat = null; conversationId = null },
+                            icon = { Text("⌂", fontSize = 20.sp) },
+                            label = { Text("Home", fontSize = 10.sp) },
+                            alwaysShowLabel = true,
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Lilac,
+                                selectedTextColor = Lilac,
+                                indicatorColor = Color(0x553F2B67),
+                                unselectedIconColor = Muted,
+                                unselectedTextColor = Muted
+                            )
+                        )
+                        NavigationBarItem(
+                            selected = tab == 1,
+                            onClick = { tab = 1; selectedChat = null; conversationId = null },
+                            icon = { Text("◇", fontSize = 20.sp) },
+                            label = { Text("Requests", fontSize = 10.sp) },
+                            alwaysShowLabel = true,
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Lilac,
+                                selectedTextColor = Lilac,
+                                indicatorColor = Color(0x553F2B67),
+                                unselectedIconColor = Muted,
+                                unselectedTextColor = Muted
+                            )
+                        )
+                        NavigationBarItem(
+                            selected = tab == 2,
+                            onClick = { tab = 2; selectedChat = null; conversationId = null },
+                            icon = { Text("✉", fontSize = 19.sp) },
+                            label = { Text("Chats", fontSize = 10.sp) },
+                            alwaysShowLabel = true,
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Lilac,
+                                selectedTextColor = Lilac,
+                                indicatorColor = Color(0x553F2B67),
+                                unselectedIconColor = Muted,
+                                unselectedTextColor = Muted
+                            )
+                        )
+                        NavigationBarItem(
+                            selected = tab == 3,
+                            onClick = { tab = 3; selectedChat = null; conversationId = null },
+                            icon = { Text("◎", fontSize = 20.sp) },
+                            label = { Text("Profile", fontSize = 10.sp) },
+                            alwaysShowLabel = true,
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Lilac,
+                                selectedTextColor = Lilac,
+                                indicatorColor = Color(0x553F2B67),
+                                unselectedIconColor = Muted,
+                                unselectedTextColor = Muted
+                            )
+                        )
+                    }
                 }
             }
         }
