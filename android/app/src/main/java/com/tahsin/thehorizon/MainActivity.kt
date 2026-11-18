@@ -89,7 +89,7 @@ private data class HorizonPalette(
 )
 
 private val HorizonThemes = listOf(
-    HorizonPalette("cosmic_violet", "Cosmic Glass", "Violet nebula", Color(0xFF100B1D), Color(0xCC10091D), Color(0xAA160D28), Color(0xE6100B1D), Color(0xFF9B72FF), Color(0xFFD6C4FF), Color(0xFF5231A0), Color(0xFFE5D8FF), Color(0xFFB8AACD), palette.panelTop, palette.panelMid, palette.panelBottom, palette.border, Color(0xE9161028), Color(0x553F2B67), Color(0xFFFF8CBA), Color(0xFF9B72FF), 26),
+    HorizonPalette("cosmic_violet", "Cosmic Glass", "Violet nebula", Color(0xFF100B1D), Color(0xCC10091D), Color(0xAA160D28), Color(0xE6100B1D), Color(0xFF9B72FF), Color(0xFFD6C4FF), Color(0xFF5231A0), Color(0xFFE5D8FF), Color(0xFFB8AACD), Color(0xE62D1D49), Color(0xD91D1433), Color(0xE626193F), Color(0x66D6C4FF), Color(0xE9161028), Color(0x553F2B67), Color(0xFFFF8CBA), Color(0xFF9B72FF), 26),
     HorizonPalette("aurora_blue", "Aurora Blue", "Midnight blue glow", Color(0xFF07111F), Color(0xCC07111F), Color(0xAA0C2140), Color(0xE607101D), Color(0xFF398BFF), Color(0xFFB9DEFF), Color(0xFF174E9B), Color(0xFFE2F2FF), Color(0xFF9DB8D4), Color(0xE6173556), Color(0xD9102946), Color(0xE61C3E63), Color(0x66398BFF), Color(0xE9091B31), Color(0x554078B8), Color(0xFFFF8295), Color(0xFF398BFF), 24),
     HorizonPalette("discord_ember", "Discord Ember", "Red / black / white", Color(0xFF08090D), Color(0xEE08090D), Color(0xDD171015), Color(0xF208090D), Color(0xFFFF454F), Color(0xFFFFD9DC), Color(0xFF8E1825), Color(0xFFFFFFFF), Color(0xFFB8B8C2), Color(0xF02A171D), Color(0xED19151B), Color(0xF021171E), Color(0x66FF454F), Color(0xF00D0D12), Color(0x55A72D3A), Color(0xFFFF626C), Color(0xFFFF303F), 20),
     HorizonPalette("emerald_matrix", "Emerald Matrix", "Deep green glass", Color(0xFF07130F), Color(0xCC07130F), Color(0xAA0D2B20), Color(0xE607120E), Color(0xFF27C98B), Color(0xFFB5FFE0), Color(0xFF126B4A), Color(0xFFE2FFF2), Color(0xFF9EC8B5), Color(0xE6174735), Color(0xD9103327), Color(0xE61B3F30), Color(0x6627C98B), Color(0xE9092119), Color(0x55408D6E), Color(0xFFFF8C8C), Color(0xFF27C98B), 24),
@@ -915,7 +915,7 @@ private fun HorizonApp() {
                                     maxLines = 3,
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedBorderColor = palette.highlight, unfocusedBorderColor = palette.accent.copy(alpha = 0.38f),
-                                        focusedContainerColor = Color(0x442F2050), unfocusedContainerColor = Color(0x33251A3D),
+                                        focusedContainerColor = palette.panelTop.copy(alpha = 0.72f), unfocusedContainerColor = palette.panelMid.copy(alpha = 0.55f),
                                         focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = palette.highlight
                                     )
                                 )
@@ -1060,7 +1060,7 @@ private fun HorizonApp() {
                     Text(message, color = palette.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     NavigationBar(
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        containerColor = Color(0xE9161028),
+                        containerColor = palette.nav,
                         contentColor = palette.highlight,
                         tonalElevation = 0.dp
                     ) {
@@ -1073,7 +1073,7 @@ private fun HorizonApp() {
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = palette.highlight,
                                 selectedTextColor = palette.highlight,
-                                indicatorColor = Color(0x553F2B67),
+                                indicatorColor = palette.selected,
                                 unselectedIconColor = palette.muted,
                                 unselectedTextColor = palette.muted
                             )
@@ -1087,7 +1087,7 @@ private fun HorizonApp() {
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = palette.highlight,
                                 selectedTextColor = palette.highlight,
-                                indicatorColor = Color(0x553F2B67),
+                                indicatorColor = palette.selected,
                                 unselectedIconColor = palette.muted,
                                 unselectedTextColor = palette.muted
                             )
@@ -1101,7 +1101,7 @@ private fun HorizonApp() {
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = palette.highlight,
                                 selectedTextColor = palette.highlight,
-                                indicatorColor = Color(0x553F2B67),
+                                indicatorColor = palette.selected,
                                 unselectedIconColor = palette.muted,
                                 unselectedTextColor = palette.muted
                             )
@@ -1115,7 +1115,7 @@ private fun HorizonApp() {
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = palette.highlight,
                                 selectedTextColor = palette.highlight,
-                                indicatorColor = Color(0x553F2B67),
+                                indicatorColor = palette.selected,
                                 unselectedIconColor = palette.muted,
                                 unselectedTextColor = palette.muted
                             )
