@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.animateColorAsState
@@ -14,6 +16,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.tween
 import androidx.activity.ComponentActivity
 import coil.compose.AsyncImage
+import com.canhub.cropper.CropImageContract
+import com.canhub.cropper.CropImageContractOptions
+import com.canhub.cropper.CropImageOptions
+import com.canhub.cropper.CropImageView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -296,23 +302,60 @@ private fun HorizonApp() {
         contactDraft = try { api.getPrivateContact(current.id) } catch (_: Exception) { "" }
     }
 
+    fun uploadProfileMedia(uri: Uri) {
+        val current = profile ?: return
+        val target = imageUploadTarget
+        scope.launch {
+            busy = true
+            try {
+                api.uploadProfileImage(current.id, current.userId, uri, target)
+                profile = api.getProfile(current.id)
+                message = if (target == "avatar") "Profile photo updated." else "Cover photo updated."
+            } catch (e: Exception) {
+                message = e.message ?: "Could not upload image."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val cropImageLauncher = rememberLauncherForActivityResult(
+        contract = CropImageContract()
+    ) { result ->
+        if (result.isSuccessful) {
+            result.uriContent?.let { uploadProfileMedia(it) }
+        } else if (result.error != null) {
+            message = result.error?.localizedMessage ?: "Image cropping was cancelled or failed."
+        }
+    }
+
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        val current = profile
-        if (uri != null && current != null) {
-            scope.launch {
-                busy = true
-                try {
-                    api.uploadProfileImage(current.id, uri, imageUploadTarget)
-                    profile = api.getProfile(current.id)
-                    message = if (imageUploadTarget == "avatar") "Profile photo updated." else "Cover photo updated."
-                } catch (e: Exception) {
-                    message = e.message ?: "Could not upload image."
-                } finally {
-                    busy = false
-                }
-            }
+        if (uri != null) {
+            val isAvatar = imageUploadTarget == "avatar"
+            cropImageLauncher.launch(
+                CropImageContractOptions(
+                    uri = uri,
+                    cropImageOptions = CropImageOptions(
+                        cropShape = if (isAvatar) CropImageView.CropShape.OVAL else CropImageView.CropShape.RECTANGLE,
+                        guidelines = CropImageView.Guidelines.ON,
+                        fixAspectRatio = true,
+                        aspectRatioX = if (isAvatar) 1 else 16,
+                        aspectRatioY = if (isAvatar) 1 else 9,
+                        activityTitle = if (isAvatar) "Crop profile photo" else "Crop cover photo",
+                        cropperLabelText = if (isAvatar) "Adjust your profile picture" else "Adjust your cover image",
+                        showCropLabel = true,
+                        toolbarColor = android.graphics.Color.rgb(44, 24, 76),
+                        toolbarTitleColor = android.graphics.Color.WHITE,
+                        toolbarBackButtonColor = android.graphics.Color.WHITE,
+                        toolbarTintColor = android.graphics.Color.WHITE,
+                        activityBackgroundColor = android.graphics.Color.rgb(13, 8, 24),
+                        outputCompressFormat = Bitmap.CompressFormat.JPEG,
+                        outputCompressQuality = 90
+                    )
+                )
+            )
         }
     }
 
