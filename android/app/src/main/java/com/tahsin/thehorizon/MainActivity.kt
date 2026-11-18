@@ -31,6 +31,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -53,6 +62,45 @@ private val Violet = Color(0xFF9B72FF)
 private val Lilac = Color(0xFFD6C4FF)
 private val Glass = Color(0xCC211735)
 private val Muted = Color(0xFFB8AACD)
+
+
+private data class HorizonPalette(
+    val id: String,
+    val name: String,
+    val subtitle: String,
+    val backdrop: Color,
+    val overlayTop: Color,
+    val overlayMid: Color,
+    val overlayBottom: Color,
+    val accent: Color,
+    val accentSoft: Color,
+    val accentDeep: Color,
+    val highlight: Color,
+    val muted: Color,
+    val panelTop: Color,
+    val panelMid: Color,
+    val panelBottom: Color,
+    val border: Color,
+    val nav: Color,
+    val selected: Color,
+    val danger: Color,
+    val glow: Color,
+    val cornerRadius: Int
+)
+
+private val HorizonThemes = listOf(
+    HorizonPalette("cosmic_violet", "Cosmic Glass", "Violet nebula", Color(0xFF100B1D), Color(0xCC10091D), Color(0xAA160D28), Color(0xE6100B1D), Color(0xFF9B72FF), Color(0xFFD6C4FF), Color(0xFF5231A0), Color(0xFFE5D8FF), Color(0xFFB8AACD), palette.panelTop, palette.panelMid, palette.panelBottom, palette.border, Color(0xE9161028), Color(0x553F2B67), Color(0xFFFF8CBA), Color(0xFF9B72FF), 26),
+    HorizonPalette("aurora_blue", "Aurora Blue", "Midnight blue glow", Color(0xFF07111F), Color(0xCC07111F), Color(0xAA0C2140), Color(0xE607101D), Color(0xFF398BFF), Color(0xFFB9DEFF), Color(0xFF174E9B), Color(0xFFE2F2FF), Color(0xFF9DB8D4), Color(0xE6173556), Color(0xD9102946), Color(0xE61C3E63), Color(0x66398BFF), Color(0xE9091B31), Color(0x554078B8), Color(0xFFFF8295), Color(0xFF398BFF), 24),
+    HorizonPalette("discord_ember", "Discord Ember", "Red / black / white", Color(0xFF08090D), Color(0xEE08090D), Color(0xDD171015), Color(0xF208090D), Color(0xFFFF454F), Color(0xFFFFD9DC), Color(0xFF8E1825), Color(0xFFFFFFFF), Color(0xFFB8B8C2), Color(0xF02A171D), Color(0xED19151B), Color(0xF021171E), Color(0x66FF454F), Color(0xF00D0D12), Color(0x55A72D3A), Color(0xFFFF626C), Color(0xFFFF303F), 20),
+    HorizonPalette("emerald_matrix", "Emerald Matrix", "Deep green glass", Color(0xFF07130F), Color(0xCC07130F), Color(0xAA0D2B20), Color(0xE607120E), Color(0xFF27C98B), Color(0xFFB5FFE0), Color(0xFF126B4A), Color(0xFFE2FFF2), Color(0xFF9EC8B5), Color(0xE6174735), Color(0xD9103327), Color(0xE61B3F30), Color(0x6627C98B), Color(0xE9092119), Color(0x55408D6E), Color(0xFFFF8C8C), Color(0xFF27C98B), 24),
+    HorizonPalette("rose_eclipse", "Rose Eclipse", "Soft crimson glow", Color(0xFF180A13), Color(0xCC180A13), Color(0xAA321124), Color(0xE6140810), Color(0xFFEF5C9B), Color(0xFFFFC6DD), Color(0xFF8E2858), Color(0xFFFFEAF3), Color(0xFFD0AABD), Color(0xE63E1C32), Color(0xD9271425), Color(0xE6341930), Color(0x66EF5C9B), Color(0xE91D0D18), Color(0x555E2B48), Color(0xFFFF8998), Color(0xFFEF5C9B), 28),
+    HorizonPalette("solar_gold", "Solar Gold", "Warm obsidian", Color(0xFF151008), Color(0xCC151008), Color(0xAA30220C), Color(0xE6120D07), Color(0xFFE5A83B), Color(0xFFFFE8B1), Color(0xFF85591B), Color(0xFFFFF4D9), Color(0xFFC9B98F), Color(0xE63B2D16), Color(0xD9272012), Color(0xE6342916), Color(0x66E5A83B), Color(0xE91C160B), Color(0x555A451D), Color(0xFFFF9878), Color(0xFFE5A83B), 22),
+    HorizonPalette("arctic_cyan", "Arctic Cyan", "Ice cyan glass", Color(0xFF071316), Color(0xCC071316), Color(0xAA0C2A31), Color(0xE6061114), Color(0xFF38D6D6), Color(0xFFBDFBFF), Color(0xFF176B78), Color(0xFFE5FFFF), Color(0xFF9FC9CB), Color(0xE6173F47), Color(0xD9103037), Color(0xE61B3940), Color(0x6638D6D6), Color(0xE9082025), Color(0x55407E85), Color(0xFFFF8998), Color(0xFF38D6D6), 24),
+    HorizonPalette("mono_stealth", "Mono Stealth", "Black and silver", Color(0xFF090A0D), Color(0xEE090A0D), Color(0xDD20232A), Color(0xF208090B), Color(0xFFBFC5D0), Color(0xFFFFFFFF), Color(0xFF5C6472), Color(0xFFFFFFFF), Color(0xFF9DA4B0), Color(0xF02A2E37), Color(0xED191C23), Color(0xF021242C), Color(0x66D3D9E4), Color(0xF00D0F14), Color(0x55616B7E), Color(0xFFFF8790), Color(0xFFBFC5D0), 18)
+)
+
+private val LocalHorizonPalette = compositionLocalOf { HorizonThemes.first() }
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -195,6 +243,40 @@ private fun HorizonApp() {
     var compactUi by remember { mutableStateOf(context.getSharedPreferences("horizon_appearance", 0).getBoolean("compact_ui", false)) }
     var wallpaperStyle by remember { mutableIntStateOf(context.getSharedPreferences("horizon_appearance", 0).getInt("wallpaper_style", 0)) }
     val appearancePrefs = remember { context.getSharedPreferences("horizon_appearance", 0) }
+    var selectedThemeId by remember { mutableStateOf(appearancePrefs.getString("theme_id", "cosmic_violet") ?: "cosmic_violet") }
+    var themeTransitionStage by remember { mutableIntStateOf(0) }
+    val palette = HorizonThemes.firstOrNull { it.id == selectedThemeId } ?: HorizonThemes.first()
+    val infiniteGlow = rememberInfiniteTransition(label = "horizon-glow")
+    val glowDrift by infiniteGlow.animateFloat(
+        initialValue = -34f,
+        targetValue = 34f,
+        animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "glow-drift"
+    )
+    val glowOpacity by infiniteGlow.animateFloat(
+        initialValue = 0.10f,
+        targetValue = 0.24f,
+        animationSpec = infiniteRepeatable(tween(7000), RepeatMode.Reverse),
+        label = "glow-opacity"
+    )
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (themeTransitionStage == 1) 0.12f else 1f,
+        animationSpec = tween(420),
+        label = "theme-content-alpha"
+    )
+
+    fun chooseTheme(next: HorizonPalette) {
+        if (next.id == selectedThemeId || themeTransitionStage != 0) return
+        scope.launch {
+            themeTransitionStage = 1
+            delay(620)
+            selectedThemeId = next.id
+            appearancePrefs.edit().putString("theme_id", next.id).apply()
+            themeTransitionStage = 2
+            delay(1050)
+            themeTransitionStage = 0
+        }
+    }
     LaunchedEffect(profile?.id) { profile?.let { bioDraft = it.bio; displayNameDraft = it.displayName } }
 
     fun refreshHome(current: Profile) {
@@ -263,15 +345,16 @@ private fun HorizonApp() {
 
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Violet,
+            primary = palette.accent,
             onPrimary = Color.White,
-            secondary = Lilac,
-            background = Ink,
-            surface = Glass,
+            secondary = palette.highlight,
+            background = palette.backdrop,
+            surface = palette.panelMid,
             onSurface = Color.White,
-            error = Color(0xFFFF8CBA)
+            error = palette.danger
         )
     ) {
+        CompositionLocalProvider(LocalHorizonPalette provides palette) {
         Box(modifier = Modifier.fillMaxSize()) {
             Image(
                 painter = painterResource(if (wallpaperStyle == 0) R.drawable.cosmic_nebula else R.drawable.horizon_splash),
@@ -285,18 +368,23 @@ private fun HorizonApp() {
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            listOf(
-                                Color(0xCC10091D),
-                                Color(0xAA160D28),
-                                Color(0xE6100B1D)
-                            )
+                            listOf(palette.overlayTop, palette.overlayMid, palette.overlayBottom)
                         )
                     )
             )
 
+            Box(
+                modifier = Modifier.align(Alignment.TopStart).offset(x = glowDrift.dp, y = 72.dp).size(330.dp)
+                    .background(Brush.radialGradient(listOf(palette.glow.copy(alpha = glowOpacity), Color.Transparent)), CircleShape)
+            )
+            Box(
+                modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-glowDrift).dp, y = (-42).dp).size(270.dp)
+                    .background(Brush.radialGradient(listOf(palette.glow.copy(alpha = glowOpacity * 0.72f), Color.Transparent)), CircleShape)
+            )
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .graphicsLayer { alpha = contentAlpha }
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .padding(horizontal = if (compactUi) 12.dp else 18.dp, vertical = if (compactUi) 8.dp else 12.dp)
@@ -314,7 +402,7 @@ private fun HorizonApp() {
                         modifier = Modifier
                             .size(44.dp)
                             .shadow(18.dp, CircleShape)
-                            .background(Brush.linearGradient(listOf(Violet, Color(0xFF5231A0))), CircleShape),
+                            .background(Brush.linearGradient(listOf(palette.accent, palette.accentDeep)), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
@@ -330,7 +418,7 @@ private fun HorizonApp() {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("THE HORIZON", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                        Text("your world, a little closer", color = Muted, fontSize = 11.sp)
+                        Text("your world, a little closer", color = palette.muted, fontSize = 11.sp)
                     }
                     }
                 }
@@ -355,8 +443,8 @@ private fun HorizonApp() {
                                     .shadow(
                                         28.dp,
                                         CircleShape,
-                                        ambientColor = Violet.copy(alpha = 0.55f),
-                                        spotColor = Lilac.copy(alpha = 0.65f)
+                                        ambientColor = palette.accent.copy(alpha = 0.55f),
+                                        spotColor = palette.highlight.copy(alpha = 0.65f)
                                     )
                                     .background(
                                         Brush.linearGradient(
@@ -371,7 +459,7 @@ private fun HorizonApp() {
                                     .border(
                                         1.5.dp,
                                         Brush.linearGradient(
-                                            listOf(Color.White, Lilac, Violet)
+                                            listOf(Color.White, palette.highlight, palette.accent)
                                         ),
                                         CircleShape
                                     ),
@@ -397,7 +485,7 @@ private fun HorizonApp() {
                             Spacer(Modifier.height(5.dp))
                             Text(
                                 "Connect  •  Chat  •  Belong",
-                                color = Lilac,
+                                color = palette.highlight,
                                 fontSize = 12.sp,
                                 letterSpacing = 1.sp
                             )
@@ -406,12 +494,12 @@ private fun HorizonApp() {
                     }
 
                     val createTabColor by animateColorAsState(
-                        targetValue = if (isRegister) Color(0xFF7545C8) else Color(0x44251A3D),
+                        targetValue = if (isRegister) palette.accent else Color(0x44251A3D),
                         animationSpec = tween(250),
                         label = "createTabColor"
                     )
                     val signInTabColor by animateColorAsState(
-                        targetValue = if (!isRegister) Color(0xFF7545C8) else Color(0x44251A3D),
+                        targetValue = if (!isRegister) palette.accent else Color(0x44251A3D),
                         animationSpec = tween(250),
                         label = "signInTabColor"
                     )
@@ -462,7 +550,7 @@ private fun HorizonApp() {
                         Text(
                             if (isRegister) "Create your Horizon account to get started."
                             else "Sign in and pick up where you left off.",
-                            color = Muted, fontSize = 14.sp
+                            color = palette.muted, fontSize = 14.sp
                         )
                         Spacer(Modifier.height(20.dp))
                         AnimatedVisibility(
@@ -520,13 +608,13 @@ private fun HorizonApp() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(54.dp)
-                                .shadow(14.dp, RoundedCornerShape(16.dp), ambientColor = Violet.copy(alpha = 0.35f), spotColor = Violet.copy(alpha = 0.45f)),
+                                .shadow(14.dp, RoundedCornerShape(16.dp), ambientColor = palette.accent.copy(alpha = 0.35f), spotColor = palette.accent.copy(alpha = 0.45f)),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF7545C8),
+                                containerColor = palette.accent,
                                 contentColor = Color.White,
-                                disabledContainerColor = Color(0xFF302044),
-                                disabledContentColor = Muted
+                                disabledContainerColor = palette.panelBottom,
+                                disabledContentColor = palette.muted
                             )
                             ) {
                             if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -551,7 +639,7 @@ private fun HorizonApp() {
                                         message.contains("failed", true) -> Color(0xFFFF9ABD)
                                     message.startsWith("Account created") ||
                                         message.startsWith("Welcome to") -> Color(0xFF9FE8C5)
-                                    else -> Muted
+                                    else -> palette.muted
                                 },
                                 fontSize = 12.sp
                             )
@@ -599,12 +687,12 @@ private fun HorizonApp() {
                                     2 -> "Your conversations, all in one place."
                                     else -> "Your identity across Horizon."
                                 },
-                                color = Muted,
+                                color = palette.muted,
                                 fontSize = 12.sp
                             )
                         }
                         TextButton(onClick = { refreshHome(me) }) {
-                            Text("↻", color = Lilac, fontSize = 22.sp)
+                            Text("↻", color = palette.highlight, fontSize = 22.sp)
                         }
                     }
                     Spacer(Modifier.height(12.dp))
@@ -612,9 +700,9 @@ private fun HorizonApp() {
                         val viewed = viewingProfile!!
                         GlassPanel {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = { viewingProfile = null }) { Text("← Back", color = Lilac) }
+                                TextButton(onClick = { viewingProfile = null }) { Text("← Back", color = palette.highlight) }
                                 Spacer(Modifier.weight(1f))
-                                Text("HORIZON PROFILE", color = Lilac, fontSize = 10.sp, letterSpacing = 1.4.sp)
+                                Text("HORIZON PROFILE", color = palette.highlight, fontSize = 10.sp, letterSpacing = 1.4.sp)
                             }
                             Spacer(Modifier.height(12.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -622,45 +710,45 @@ private fun HorizonApp() {
                                 Spacer(Modifier.width(16.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(viewed.displayName.ifBlank { viewed.username }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                    Text("@${viewed.username}", color = Lilac, fontSize = 13.sp)
+                                    Text("@${viewed.username}", color = palette.highlight, fontSize = 13.sp)
                                 }
                             }
                             Spacer(Modifier.height(20.dp))
-                            Text("ABOUT", color = Lilac, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            Text("ABOUT", color = palette.highlight, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                             Spacer(Modifier.height(7.dp))
-                            Text(viewed.bio.ifBlank { "This user has not added a bio yet." }, color = if (viewed.bio.isBlank()) Muted else Color.White, fontSize = 14.sp)
+                            Text(viewed.bio.ifBlank { "This user has not added a bio yet." }, color = if (viewed.bio.isBlank()) palette.muted else Color.White, fontSize = 14.sp)
                             Spacer(Modifier.height(18.dp))
-                            Text("HORIZON ID", color = Muted, fontSize = 10.sp, letterSpacing = 1.4.sp)
+                            Text("HORIZON ID", color = palette.muted, fontSize = 10.sp, letterSpacing = 1.4.sp)
                             Text(viewed.userId, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         }
                     } else if (tab == 0) {
                         GlassPanel {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("YOUR HORIZON", color = Lilac, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                                    Text("YOUR HORIZON", color = palette.highlight, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
                                     Spacer(Modifier.height(5.dp))
                                     Text("Welcome back, ${me.displayName.ifBlank { me.username }}", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Spacer(Modifier.height(4.dp))
-                                    Text("Find your people. Start a conversation.", color = Muted, fontSize = 11.sp)
+                                    Text("Find your people. Start a conversation.", color = palette.muted, fontSize = 11.sp)
                                 }
                                 GlowAvatar(me.username, 54)
                             }
                             Spacer(Modifier.height(14.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Surface(color = Color(0x553F2B67), shape = RoundedCornerShape(12.dp)) {
-                                    Text("${friends.size} friends", color = Lilac, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                                    Text("${friends.size} friends", color = palette.highlight, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
                                 }
                                 Surface(color = Color(0x553F2B67), shape = RoundedCornerShape(12.dp)) {
-                                    Text("${requests.size} requests", color = Lilac, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                                    Text("${requests.size} requests", color = palette.highlight, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
                                 }
                             }
                         }
                         if (friends.isNotEmpty()) {
                             Spacer(Modifier.height(16.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("YOUR CIRCLE", color = Lilac, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                                Text("YOUR CIRCLE", color = palette.highlight, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                                 Spacer(Modifier.weight(1f))
-                                TextButton(onClick = { tab = 2 }) { Text("Open chats", color = Muted, fontSize = 11.sp) }
+                                TextButton(onClick = { tab = 2 }) { Text("Open chats", color = palette.muted, fontSize = 11.sp) }
                             }
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
                                 items(friends, key = { it.id }) { friend ->
@@ -673,7 +761,7 @@ private fun HorizonApp() {
                             }
                         }
                         Spacer(Modifier.height(12.dp))
-                        Text("DISCOVER PEOPLE", color = Lilac, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                        Text("DISCOVER PEOPLE", color = palette.highlight, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                         Spacer(Modifier.height(8.dp))
                         HorizonField(search, { search = it }, "Search by username or 14-digit Horizon ID", false)
                         Spacer(Modifier.height(8.dp))
@@ -683,7 +771,7 @@ private fun HorizonApp() {
                         }
                         if (filtered.isEmpty()) {
                             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                                Text("No people found yet.", color = Muted)
+                                Text("No people found yet.", color = palette.muted)
                             }
                         } else {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
@@ -705,7 +793,7 @@ private fun HorizonApp() {
                     } else if (tab == 1) {
                         if (requests.isEmpty()) {
                             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                                Text("No incoming requests.", color = Muted)
+                                Text("No incoming requests.", color = palette.muted)
                             }
                         } else {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
@@ -727,11 +815,11 @@ private fun HorizonApp() {
                         }
                     } else if (tab == 2) {
                         if (selectedChat == null) {
-                            Text("Your conversations", color = Lilac, fontWeight = FontWeight.Bold)
+                            Text("Your conversations", color = palette.highlight, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
                             if (friends.isEmpty()) {
                                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                                    Text("Accept a friend request to start chatting.", color = Muted)
+                                    Text("Accept a friend request to start chatting.", color = palette.muted)
                                 }
                             } else {
                                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
@@ -762,19 +850,19 @@ private fun HorizonApp() {
                                     Spacer(Modifier.width(10.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(selectedChat!!.displayName.ifBlank { selectedChat!!.username }, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("@${selectedChat!!.username} · View profile", color = Muted, fontSize = 10.sp)
+                                        Text("@${selectedChat!!.username} · View profile", color = palette.muted, fontSize = 10.sp)
                                     }
                                     TextButton(onClick = {
                                         scope.launch {
                                             try { conversationId?.let { chatMessages = api.getMessages(it) } }
                                             catch (e: Exception) { message = e.message ?: "Could not load messages." }
                                         }
-                                    }) { Text("↻", color = Lilac, fontSize = 20.sp) }
+                                    }) { Text("↻", color = palette.highlight, fontSize = 20.sp) }
                                     TextButton(onClick = {
                                         selectedChat = null
                                         conversationId = null
                                         chatMessages = emptyList()
-                                    }) { Text("Back", color = Lilac, fontSize = 11.sp) }
+                                    }) { Text("Back", color = palette.highlight, fontSize = 11.sp) }
                                 }
                             }
                             if (chatMessages.isEmpty()) {
@@ -783,7 +871,7 @@ private fun HorizonApp() {
                                         GlowAvatar(selectedChat!!.username, 58)
                                         Spacer(Modifier.height(12.dp))
                                         Text("A new conversation starts here.", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                        Text("Send a message to say hello.", color = Muted, fontSize = 12.sp)
+                                        Text("Send a message to say hello.", color = palette.muted, fontSize = 12.sp)
                                     }
                                 }
                             } else {
@@ -804,13 +892,13 @@ private fun HorizonApp() {
                                                 color = Color.White,
                                                 modifier = Modifier
                                                     .widthIn(max = 280.dp)
-                                                    .shadow(10.dp, bubbleShape, ambientColor = Violet.copy(alpha = 0.18f), spotColor = Violet.copy(alpha = 0.25f))
+                                                    .shadow(10.dp, bubbleShape, ambientColor = palette.accent.copy(alpha = 0.18f), spotColor = palette.accent.copy(alpha = 0.25f))
                                                     .background(
-                                                        brush = if (isMine) Brush.linearGradient(listOf(Color(0xFF7545C8), Color(0xFF40236F)))
-                                                        else Brush.linearGradient(listOf(Color(0xCC302447), Color(0xCC1C152B))),
+                                                        brush = if (isMine) Brush.linearGradient(listOf(palette.accent, palette.accentDeep))
+                                                        else Brush.linearGradient(listOf(palette.panelMid, palette.panelBottom)),
                                                         shape = bubbleShape
                                                     )
-                                                    .border(1.dp, if (isMine) Lilac.copy(alpha = 0.45f) else Violet.copy(alpha = 0.28f), bubbleShape)
+                                                    .border(1.dp, if (isMine) palette.highlight.copy(alpha = 0.45f) else palette.accent.copy(alpha = 0.28f), bubbleShape)
                                                     .padding(horizontal = 14.dp, vertical = 11.dp)
                                             )
                                         }
@@ -822,13 +910,13 @@ private fun HorizonApp() {
                                     value = draft,
                                     onValueChange = { draft = it },
                                     modifier = Modifier.weight(1f),
-                                    placeholder = { Text("Write a message…", color = Muted) },
+                                    placeholder = { Text("Write a message…", color = palette.muted) },
                                     shape = RoundedCornerShape(16.dp),
                                     maxLines = 3,
                                     colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = Lilac, unfocusedBorderColor = Violet.copy(alpha = 0.38f),
+                                        focusedBorderColor = palette.highlight, unfocusedBorderColor = palette.accent.copy(alpha = 0.38f),
                                         focusedContainerColor = Color(0x442F2050), unfocusedContainerColor = Color(0x33251A3D),
-                                        focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Lilac
+                                        focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = palette.highlight
                                     )
                                 )
                                 Spacer(Modifier.width(8.dp))
@@ -848,7 +936,7 @@ private fun HorizonApp() {
                                         }
                                     }
                                 }, modifier = Modifier.height(50.dp), shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7545C8), contentColor = Color.White, disabledContainerColor = Color(0xFF302044), disabledContentColor = Muted)
+                                    colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = Color.White, disabledContainerColor = palette.panelBottom, disabledContentColor = palette.muted)
                                 ) { Text("Send", fontWeight = FontWeight.Bold) }
                             }
                         }
@@ -864,20 +952,20 @@ private fun HorizonApp() {
                                         fontSize = 21.sp,
                                         fontWeight = FontWeight.Bold
                                     )
-                                    Text("@${me.username}", color = Lilac, fontSize = 13.sp)
+                                    Text("@${me.username}", color = palette.highlight, fontSize = 13.sp)
                                 }
                             }
                             Spacer(Modifier.height(18.dp))
-                            Text("HORIZON ID", color = Muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                            Text("HORIZON ID", color = palette.muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
                             Spacer(Modifier.height(5.dp))
                             Text(me.userId, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(14.dp))
-                            Text("ABOUT YOU", color = Lilac, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                            Text("ABOUT YOU", color = palette.highlight, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                             Spacer(Modifier.height(7.dp))
                             OutlinedTextField(value = displayNameDraft, onValueChange = { displayNameDraft = it.take(40) }, modifier = Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true)
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(value = bioDraft, onValueChange = { bioDraft = it.take(160) }, modifier = Modifier.fillMaxWidth(), label = { Text("Bio · up to 160 characters") }, minLines = 3, maxLines = 4)
-                            Text("${bioDraft.length}/160", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
+                            Text("${bioDraft.length}/160", color = palette.muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
                             Button(onClick = {
                                 scope.launch {
                                     busy = true
@@ -885,12 +973,41 @@ private fun HorizonApp() {
                                     catch (e: Exception) { message = e.message ?: "Could not update profile." }
                                     finally { busy = false }
                                 }
-                            }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7545C8)), shape = RoundedCornerShape(14.dp)) { Text("Save profile") }
+                            }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = palette.accent), shape = RoundedCornerShape(14.dp)) { Text("Save profile") }
                         }
                         Spacer(Modifier.height(14.dp))
                         GlassPanel {
-                            Text("CUSTOMIZE YOUR HORIZON", color = Lilac, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                            Text("CUSTOMIZE YOUR HORIZON", color = palette.highlight, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                            Spacer(Modifier.height(8.dp))
+                            Text("VISUAL WORLDS", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                            Text("Choose a complete interface style. Your choice stays saved on this device.", color = palette.muted, fontSize = 11.sp)
                             Spacer(Modifier.height(12.dp))
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(end = 4.dp)) {
+                                items(HorizonThemes, key = { it.id }) { option ->
+                                    val isSelected = selectedThemeId == option.id
+                                    Column(
+                                        modifier = Modifier
+                                            .width(148.dp)
+                                            .background(Brush.linearGradient(listOf(option.panelTop, option.panelMid, option.panelBottom)), RoundedCornerShape(option.cornerRadius.dp))
+                                            .border(if (isSelected) 2.dp else 1.dp, if (isSelected) option.highlight else option.border, RoundedCornerShape(option.cornerRadius.dp))
+                                            .clickable { chooseTheme(option) }
+                                            .padding(12.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            listOf(option.accent, option.highlight, option.accentDeep).forEach { swatch ->
+                                                Box(Modifier.size(13.dp).background(swatch, CircleShape))
+                                            }
+                                            Spacer(Modifier.weight(1f))
+                                            if (isSelected) Text("ACTIVE", color = option.highlight, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+                                        }
+                                        Spacer(Modifier.height(15.dp))
+                                        Text(option.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(option.subtitle, color = option.muted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(16.dp))
                             Text("Background", color = Color.White, fontWeight = FontWeight.SemiBold)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 listOf("Cosmic Nebula", "Deep Space").forEachIndexed { index, label ->
@@ -900,22 +1017,22 @@ private fun HorizonApp() {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text("Compact layout", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                    Text("Reduce spacing across screens", color = Muted, fontSize = 11.sp)
+                                    Text("Reduce spacing across screens", color = palette.muted, fontSize = 11.sp)
                                 }
                                 Switch(checked = compactUi, onCheckedChange = { compactUi = it; appearancePrefs.edit().putBoolean("compact_ui", it).apply() })
                             }
                         }
                         Spacer(Modifier.height(14.dp))
                         GlassPanel {
-                            Text("ACCOUNT", color = Lilac, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                            Text("ACCOUNT", color = palette.highlight, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                             Spacer(Modifier.height(12.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Friends", color = Muted, modifier = Modifier.weight(1f))
+                                Text("Friends", color = palette.muted, modifier = Modifier.weight(1f))
                                 Text(friends.size.toString(), color = Color.White, fontWeight = FontWeight.Bold)
                             }
                             Spacer(Modifier.height(10.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Pending requests", color = Muted, modifier = Modifier.weight(1f))
+                                Text("Pending requests", color = palette.muted, modifier = Modifier.weight(1f))
                                 Text(requests.size.toString(), color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -933,18 +1050,18 @@ private fun HorizonApp() {
                             },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, Color(0xFFFF8CBA).copy(alpha = 0.55f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFA8C8))
+                            border = BorderStroke(1.dp, palette.danger.copy(alpha = 0.55f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.danger)
                         ) {
                             Text("Sign out")
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text(message, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(message, color = palette.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     NavigationBar(
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                         containerColor = Color(0xE9161028),
-                        contentColor = Lilac,
+                        contentColor = palette.highlight,
                         tonalElevation = 0.dp
                     ) {
                         NavigationBarItem(
@@ -954,11 +1071,11 @@ private fun HorizonApp() {
                             label = { Text("Home", fontSize = 10.sp) },
                             alwaysShowLabel = true,
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Lilac,
-                                selectedTextColor = Lilac,
+                                selectedIconColor = palette.highlight,
+                                selectedTextColor = palette.highlight,
                                 indicatorColor = Color(0x553F2B67),
-                                unselectedIconColor = Muted,
-                                unselectedTextColor = Muted
+                                unselectedIconColor = palette.muted,
+                                unselectedTextColor = palette.muted
                             )
                         )
                         NavigationBarItem(
@@ -968,11 +1085,11 @@ private fun HorizonApp() {
                             label = { Text("Requests", fontSize = 10.sp) },
                             alwaysShowLabel = true,
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Lilac,
-                                selectedTextColor = Lilac,
+                                selectedIconColor = palette.highlight,
+                                selectedTextColor = palette.highlight,
                                 indicatorColor = Color(0x553F2B67),
-                                unselectedIconColor = Muted,
-                                unselectedTextColor = Muted
+                                unselectedIconColor = palette.muted,
+                                unselectedTextColor = palette.muted
                             )
                         )
                         NavigationBarItem(
@@ -982,11 +1099,11 @@ private fun HorizonApp() {
                             label = { Text("Chats", fontSize = 10.sp) },
                             alwaysShowLabel = true,
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Lilac,
-                                selectedTextColor = Lilac,
+                                selectedIconColor = palette.highlight,
+                                selectedTextColor = palette.highlight,
                                 indicatorColor = Color(0x553F2B67),
-                                unselectedIconColor = Muted,
-                                unselectedTextColor = Muted
+                                unselectedIconColor = palette.muted,
+                                unselectedTextColor = palette.muted
                             )
                         )
                         NavigationBarItem(
@@ -996,14 +1113,66 @@ private fun HorizonApp() {
                             label = { Text("Profile", fontSize = 10.sp) },
                             alwaysShowLabel = true,
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Lilac,
-                                selectedTextColor = Lilac,
+                                selectedIconColor = palette.highlight,
+                                selectedTextColor = palette.highlight,
                                 indicatorColor = Color(0x553F2B67),
-                                unselectedIconColor = Muted,
-                                unselectedTextColor = Muted
+                                unselectedIconColor = palette.muted,
+                                unselectedTextColor = palette.muted
                             )
                         )
                     }
+                }
+            }
+            ThemeTransitionOverlay(stage = themeTransitionStage, palette = palette)
+        }
+        }
+    }
+}
+
+
+@Composable
+private fun ThemeTransitionOverlay(stage: Int, palette: HorizonPalette) {
+    val leftX by animateFloatAsState(if (stage > 0) -520f else 0f, tween(620), label = "theme-card-left")
+    val rightX by animateFloatAsState(if (stage > 0) 520f else 0f, tween(620), label = "theme-card-right")
+    val topY by animateFloatAsState(if (stage > 0) -760f else 0f, tween(620), label = "theme-card-top")
+    val bottomY by animateFloatAsState(if (stage > 0) 760f else 0f, tween(620), label = "theme-card-bottom")
+    val cardAlpha by animateFloatAsState(if (stage == 1) 0.82f else 0f, tween(420), label = "theme-card-alpha")
+    val overlayAlpha by animateFloatAsState(if (stage > 0) 1f else 0f, tween(260), label = "theme-overlay-alpha")
+
+    if (stage > 0) {
+        Box(Modifier.fillMaxSize().background(Color(0xF207060B)).graphicsLayer { alpha = overlayAlpha }) {
+            Box(
+                Modifier.align(Alignment.CenterStart).offset(x = leftX.dp).size(190.dp, 112.dp)
+                    .graphicsLayer { alpha = cardAlpha }
+                    .background(Brush.linearGradient(listOf(palette.panelTop, palette.panelBottom)), RoundedCornerShape(palette.cornerRadius.dp))
+                    .border(1.dp, palette.border, RoundedCornerShape(palette.cornerRadius.dp))
+            )
+            Box(
+                Modifier.align(Alignment.CenterEnd).offset(x = rightX.dp).size(172.dp, 122.dp)
+                    .graphicsLayer { alpha = cardAlpha }
+                    .background(Brush.linearGradient(listOf(palette.panelMid, palette.panelTop)), RoundedCornerShape(palette.cornerRadius.dp))
+                    .border(1.dp, palette.border, RoundedCornerShape(palette.cornerRadius.dp))
+            )
+            Box(
+                Modifier.align(Alignment.TopCenter).offset(y = topY.dp).size(230.dp, 88.dp)
+                    .graphicsLayer { alpha = cardAlpha }
+                    .background(Brush.linearGradient(listOf(palette.accentDeep, palette.panelMid)), RoundedCornerShape(palette.cornerRadius.dp))
+            )
+            Box(
+                Modifier.align(Alignment.BottomCenter).offset(y = bottomY.dp).size(210.dp, 96.dp)
+                    .graphicsLayer { alpha = cardAlpha }
+                    .background(Brush.linearGradient(listOf(palette.panelTop, palette.accentDeep)), RoundedCornerShape(palette.cornerRadius.dp))
+            )
+            AnimatedVisibility(
+                visible = stage == 2,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 112.dp),
+                enter = fadeIn(tween(420)) + slideInVertically(initialOffsetY = { it / 2 }, animationSpec = tween(620)),
+                exit = fadeOut(tween(220))
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("MONSTER LOADING", color = palette.highlight, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
+                    Spacer(Modifier.height(7.dp))
+                    Text("Entering a new Horizon", color = palette.muted, fontSize = 11.sp, letterSpacing = 1.sp)
                 }
             }
         }
@@ -1012,7 +1181,8 @@ private fun HorizonApp() {
 
 @Composable
 private fun GlassPanel(content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(26.dp)
+    val palette = LocalHorizonPalette.current
+    val shape = RoundedCornerShape(palette.cornerRadius.dp)
 
     AnimatedVisibility(
         visible = true,
@@ -1029,15 +1199,15 @@ private fun GlassPanel(content: @Composable ColumnScope.() -> Unit) {
                 .shadow(
                     elevation = 22.dp,
                     shape = shape,
-                    ambientColor = Violet.copy(alpha = 0.22f),
-                    spotColor = Violet.copy(alpha = 0.32f)
+                    ambientColor = palette.accent.copy(alpha = 0.22f),
+                    spotColor = palette.accent.copy(alpha = 0.32f)
                 )
                 .background(
                     brush = Brush.linearGradient(
                         colors = listOf(
-                            Color(0xE62D1D49),
-                            Color(0xD91D1433),
-                            Color(0xE626193F)
+                            palette.panelTop,
+                            palette.panelMid,
+                            palette.panelBottom
                         )
                     ),
                     shape = shape
@@ -1046,8 +1216,8 @@ private fun GlassPanel(content: @Composable ColumnScope.() -> Unit) {
                     width = 1.dp,
                     brush = Brush.linearGradient(
                         colors = listOf(
-                            Lilac.copy(alpha = 0.48f),
-                            Violet.copy(alpha = 0.22f),
+                            palette.highlight.copy(alpha = 0.48f),
+                            palette.accent.copy(alpha = 0.22f),
                             Color.White.copy(alpha = 0.07f)
                         )
                     ),
@@ -1067,6 +1237,7 @@ private fun HorizonField(
     secret: Boolean,
     keyboardType: KeyboardType = KeyboardType.Text
 ) {
+    val palette = LocalHorizonPalette.current
     OutlinedTextField(
         value = value,
         onValueChange = onValue,
@@ -1076,8 +1247,8 @@ private fun HorizonField(
             .shadow(
                 elevation = 8.dp,
                 shape = RoundedCornerShape(16.dp),
-                ambientColor = Violet.copy(alpha = 0.10f),
-                spotColor = Violet.copy(alpha = 0.14f)
+                ambientColor = palette.accent.copy(alpha = 0.10f),
+                spotColor = palette.accent.copy(alpha = 0.14f)
             ),
         singleLine = true,
         shape = RoundedCornerShape(16.dp),
@@ -1085,20 +1256,21 @@ private fun HorizonField(
         visualTransformation = if (secret) PasswordVisualTransformation()
             else androidx.compose.ui.text.input.VisualTransformation.None,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = Lilac,
-            unfocusedBorderColor = Violet.copy(alpha = 0.38f),
+            focusedBorderColor = palette.highlight,
+            unfocusedBorderColor = palette.accent.copy(alpha = 0.38f),
             focusedContainerColor = Color(0x442F2050),
             unfocusedContainerColor = Color(0x33251A3D),
-            focusedLabelColor = Lilac,
-            unfocusedLabelColor = Muted,
+            focusedLabelColor = palette.highlight,
+            unfocusedLabelColor = palette.muted,
             focusedTextColor = Color.White,
             unfocusedTextColor = Color.White,
-            cursorColor = Lilac
+            cursorColor = palette.highlight
         )
     )
 }
 @Composable
 private fun GlowAvatar(seed: String, size: Int) {
+    val palette = LocalHorizonPalette.current
     val initials = seed.trim().take(1).uppercase().ifBlank { "H" }
 
     Box(
@@ -1107,8 +1279,8 @@ private fun GlowAvatar(seed: String, size: Int) {
             .shadow(
                 elevation = 20.dp,
                 shape = CircleShape,
-                ambientColor = Violet.copy(alpha = 0.55f),
-                spotColor = Violet.copy(alpha = 0.7f)
+                ambientColor = palette.accent.copy(alpha = 0.55f),
+                spotColor = palette.accent.copy(alpha = 0.7f)
             )
             .background(
                 brush = Brush.linearGradient(
@@ -1125,8 +1297,8 @@ private fun GlowAvatar(seed: String, size: Int) {
                 brush = Brush.linearGradient(
                     listOf(
                         Color.White.copy(alpha = 0.8f),
-                        Lilac.copy(alpha = 0.45f),
-                        Violet.copy(alpha = 0.65f)
+                        palette.highlight.copy(alpha = 0.45f),
+                        palette.accent.copy(alpha = 0.65f)
                     )
                 ),
                 shape = CircleShape
@@ -1151,6 +1323,7 @@ private fun GlowAvatar(seed: String, size: Int) {
 }
 @Composable
 private fun PersonRow(person: Profile?, actionLabel: String, onOpen: () -> Unit = {}, onAction: () -> Unit) {
+    val palette = LocalHorizonPalette.current
     val shape = RoundedCornerShape(20.dp)
 
     AnimatedVisibility(
@@ -1168,15 +1341,15 @@ private fun PersonRow(person: Profile?, actionLabel: String, onOpen: () -> Unit 
                 .shadow(
                     14.dp,
                     shape,
-                    ambientColor = Violet.copy(alpha = 0.16f),
-                    spotColor = Violet.copy(alpha = 0.24f)
+                    ambientColor = palette.accent.copy(alpha = 0.16f),
+                    spotColor = palette.accent.copy(alpha = 0.24f)
                 )
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            Color(0xCC30204D),
-                            Color(0xCC1C142F),
-                            Color(0xCC281B40)
+                            palette.panelTop,
+                            palette.panelMid,
+                            palette.panelBottom
                         )
                     ),
                     shape
@@ -1185,8 +1358,8 @@ private fun PersonRow(person: Profile?, actionLabel: String, onOpen: () -> Unit 
                     1.dp,
                     Brush.linearGradient(
                         listOf(
-                            Lilac.copy(alpha = 0.35f),
-                            Violet.copy(alpha = 0.18f),
+                            palette.highlight.copy(alpha = 0.35f),
+                            palette.accent.copy(alpha = 0.18f),
                             Color.White.copy(alpha = 0.06f)
                         )
                     ),
@@ -1205,16 +1378,16 @@ private fun PersonRow(person: Profile?, actionLabel: String, onOpen: () -> Unit 
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text("@${person?.username ?: "unknown"}", color = Lilac, fontSize = 12.sp)
-                Text(person?.userId ?: "Profile not loaded", color = Muted, fontSize = 10.sp)
+                Text("@${person?.username ?: "unknown"}", color = palette.highlight, fontSize = 12.sp)
+                Text(person?.userId ?: "Profile not loaded", color = palette.muted, fontSize = 10.sp)
             }
 
             OutlinedButton(
                 onClick = onAction,
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, Violet.copy(alpha = 0.75f))
+                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.75f))
             ) {
-                Text(actionLabel, fontSize = 11.sp, color = Lilac)
+                Text(actionLabel, fontSize = 11.sp, color = palette.highlight)
             }
         }
     }
