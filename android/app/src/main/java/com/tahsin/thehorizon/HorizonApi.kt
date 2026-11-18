@@ -159,7 +159,7 @@ class HorizonApi(context: Context) {
         )
     }
 
-    suspend fun uploadProfileImage(profileId: String, uri: Uri, target: String): String = withContext(Dispatchers.IO) {
+    suspend fun uploadProfileImage(profileId: String, storageUserId: String, uri: Uri, target: String): String = withContext(Dispatchers.IO) {
         require(target == "avatar" || target == "cover") { "Invalid image target." }
         val resolver = appContext.contentResolver
         val mime = resolver.getType(uri) ?: "image/jpeg"
@@ -168,7 +168,7 @@ class HorizonApi(context: Context) {
             ?: throw IllegalStateException("Could not read the selected image.")
         require(bytes.size <= 5 * 1024 * 1024) { "Image must be 5 MB or smaller." }
         val extension = when (mime) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
-        val objectPath = "${profileId}/${target}_${System.currentTimeMillis()}.${extension}"
+        val objectPath = "${storageUserId}/${target}_${System.currentTimeMillis()}.${extension}"
         val token = currentToken()
         val connection = (URL("$base/storage/v1/object/profile-media/$objectPath").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
