@@ -13,6 +13,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.tween
 import androidx.activity.ComponentActivity
+import coil.compose.AsyncImage
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -240,6 +244,11 @@ private fun HorizonApp() {
     var viewingProfile by remember { mutableStateOf<Profile?>(null) }
     var bioDraft by remember { mutableStateOf("") }
     var displayNameDraft by remember { mutableStateOf("") }
+    var nicknameDraft by remember { mutableStateOf("") }
+    var locationDraft by remember { mutableStateOf("") }
+    var relationshipDraft by remember { mutableStateOf("") }
+    var contactDraft by remember { mutableStateOf("") }
+    var imageUploadTarget by remember { mutableStateOf("avatar") }
     var compactUi by remember { mutableStateOf(context.getSharedPreferences("horizon_appearance", 0).getBoolean("compact_ui", false)) }
     var wallpaperStyle by remember { mutableIntStateOf(context.getSharedPreferences("horizon_appearance", 0).getInt("wallpaper_style", 0)) }
     val appearancePrefs = remember { context.getSharedPreferences("horizon_appearance", 0) }
@@ -277,7 +286,35 @@ private fun HorizonApp() {
             themeTransitionStage = 0
         }
     }
-    LaunchedEffect(profile?.id) { profile?.let { bioDraft = it.bio; displayNameDraft = it.displayName } }
+    LaunchedEffect(profile?.id) {
+        val current = profile ?: return@LaunchedEffect
+        bioDraft = current.bio
+        displayNameDraft = current.displayName
+        nicknameDraft = current.nickname
+        locationDraft = current.location
+        relationshipDraft = current.relationshipStatus
+        contactDraft = try { api.getPrivateContact(current.id) } catch (_: Exception) { "" }
+    }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        val current = profile
+        if (uri != null && current != null) {
+            scope.launch {
+                busy = true
+                try {
+                    api.uploadProfileImage(current.id, uri, imageUploadTarget)
+                    profile = api.getProfile(current.id)
+                    message = if (imageUploadTarget == "avatar") "Profile photo updated." else "Cover photo updated."
+                } catch (e: Exception) {
+                    message = e.message ?: "Could not upload image."
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
 
     fun refreshHome(current: Profile) {
         scope.launch {
@@ -705,18 +742,28 @@ private fun HorizonApp() {
                                 Text("HORIZON PROFILE", color = palette.highlight, fontSize = 10.sp, letterSpacing = 1.4.sp)
                             }
                             Spacer(Modifier.height(12.dp))
+                            if (viewed.coverUrl.isNotBlank()) {
+                                AsyncImage(model = viewed.coverUrl, contentDescription = "Cover photo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(16.dp)))
+                                Spacer(Modifier.height(12.dp))
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                GlowAvatar(viewed.username, 76)
+                                GlowAvatar(viewed.username, 76, viewed.avatarUrl)
                                 Spacer(Modifier.width(16.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(viewed.displayName.ifBlank { viewed.username }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                                     Text("@${viewed.username}", color = palette.highlight, fontSize = 13.sp)
+                                    if (viewed.nickname.isNotBlank()) Text("“${viewed.nickname}”", color = palette.muted, fontSize = 12.sp)
                                 }
                             }
                             Spacer(Modifier.height(20.dp))
                             Text("ABOUT", color = palette.highlight, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                             Spacer(Modifier.height(7.dp))
                             Text(viewed.bio.ifBlank { "This user has not added a bio yet." }, color = if (viewed.bio.isBlank()) palette.muted else Color.White, fontSize = 14.sp)
+                            if (viewed.location.isNotBlank() || viewed.relationshipStatus.isNotBlank()) {
+                                Spacer(Modifier.height(14.dp))
+                                if (viewed.location.isNotBlank()) Text("LOCATION  ·  ${viewed.location}", color = palette.muted, fontSize = 12.sp)
+                                if (viewed.relationshipStatus.isNotBlank()) Text("STATUS  ·  ${viewed.relationshipStatus}", color = palette.muted, fontSize = 12.sp)
+                            }
                             Spacer(Modifier.height(18.dp))
                             Text("HORIZON ID", color = palette.muted, fontSize = 10.sp, letterSpacing = 1.4.sp)
                             Text(viewed.userId, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -731,7 +778,7 @@ private fun HorizonApp() {
                                     Spacer(Modifier.height(4.dp))
                                     Text("Find your people. Start a conversation.", color = palette.muted, fontSize = 11.sp)
                                 }
-                                GlowAvatar(me.username, 54)
+                                GlowAvatar(me.username, 54, me.avatarUrl)
                             }
                             Spacer(Modifier.height(14.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -753,7 +800,7 @@ private fun HorizonApp() {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
                                 items(friends, key = { it.id }) { friend ->
                                     Column(modifier = Modifier.width(76.dp).clickable { viewingProfile = friend }, horizontalAlignment = Alignment.CenterHorizontally) {
-                                        GlowAvatar(friend.username, 52)
+                                        GlowAvatar(friend.username, 52, friend.avatarUrl)
                                         Spacer(Modifier.height(6.dp))
                                         Text(friend.displayName.ifBlank { friend.username }, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
@@ -845,7 +892,7 @@ private fun HorizonApp() {
                             GlassPanel {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { viewingProfile = selectedChat }) {
-                                        GlowAvatar(selectedChat!!.username, 42)
+                                        GlowAvatar(selectedChat!!.username, 42, selectedChat!!.avatarUrl)
                                     }
                                     Spacer(Modifier.width(10.dp))
                                     Column(Modifier.weight(1f)) {
@@ -868,7 +915,7 @@ private fun HorizonApp() {
                             if (chatMessages.isEmpty()) {
                                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        GlowAvatar(selectedChat!!.username, 58)
+                                        GlowAvatar(selectedChat!!.username, 58, selectedChat!!.avatarUrl)
                                         Spacer(Modifier.height(12.dp))
                                         Text("A new conversation starts here.", color = Color.White, fontWeight = FontWeight.SemiBold)
                                         Text("Send a message to say hello.", color = palette.muted, fontSize = 12.sp)
@@ -941,21 +988,46 @@ private fun HorizonApp() {
                             }
                         }
                     } else if (tab == 3) {
+                        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         GlassPanel {
+                            Text("YOUR PROFILE", color = palette.highlight, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            Spacer(Modifier.height(10.dp))
+                            if (me.coverUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = me.coverUrl,
+                                    contentDescription = "Profile cover photo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(18.dp))
+                                )
+                            } else {
+                                Box(
+                                    Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(18.dp))
+                                        .background(Brush.linearGradient(listOf(palette.panelTop, palette.accentDeep, palette.panelBottom))),
+                                    contentAlignment = Alignment.Center
+                                ) { Text("YOUR HORIZON COVER", color = palette.highlight, fontSize = 10.sp, letterSpacing = 2.sp) }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(
+                                    onClick = { imageUploadTarget = "cover"; imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                    modifier = Modifier.weight(1f), enabled = !busy, shape = RoundedCornerShape(12.dp)
+                                ) { Text("Change cover", fontSize = 11.sp) }
+                                OutlinedButton(
+                                    onClick = { imageUploadTarget = "avatar"; imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                    modifier = Modifier.weight(1f), enabled = !busy, shape = RoundedCornerShape(12.dp)
+                                ) { Text("Change profile photo", fontSize = 11.sp) }
+                            }
+                            Spacer(Modifier.height(16.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                GlowAvatar(me.username, 72)
+                                GlowAvatar(me.username, 72, me.avatarUrl)
                                 Spacer(Modifier.width(16.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(
-                                        me.displayName.ifBlank { me.username },
-                                        color = Color.White,
-                                        fontSize = 21.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    Text(me.displayName.ifBlank { me.username }, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                                     Text("@${me.username}", color = palette.highlight, fontSize = 13.sp)
+                                    if (me.nickname.isNotBlank()) Text("“${me.nickname}”", color = palette.muted, fontSize = 12.sp)
                                 }
                             }
-                            Spacer(Modifier.height(18.dp))
+                            Spacer(Modifier.height(14.dp))
                             Text("HORIZON ID", color = palette.muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
                             Spacer(Modifier.height(5.dp))
                             Text(me.userId, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
@@ -964,16 +1036,31 @@ private fun HorizonApp() {
                             Spacer(Modifier.height(7.dp))
                             OutlinedTextField(value = displayNameDraft, onValueChange = { displayNameDraft = it.take(40) }, modifier = Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true)
                             Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(value = nicknameDraft, onValueChange = { nicknameDraft = it.take(32) }, modifier = Modifier.fillMaxWidth(), label = { Text("Nickname · up to 32 characters") }, singleLine = true)
+                            Spacer(Modifier.height(8.dp))
                             OutlinedTextField(value = bioDraft, onValueChange = { bioDraft = it.take(160) }, modifier = Modifier.fillMaxWidth(), label = { Text("Bio · up to 160 characters") }, minLines = 3, maxLines = 4)
                             Text("${bioDraft.length}/160", color = palette.muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(value = locationDraft, onValueChange = { locationDraft = it.take(80) }, modifier = Modifier.fillMaxWidth(), label = { Text("Location (optional)") }, singleLine = true)
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(value = relationshipDraft, onValueChange = { relationshipDraft = it.take(40) }, modifier = Modifier.fillMaxWidth(), label = { Text("Relationship status (optional)") }, singleLine = true)
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(value = contactDraft, onValueChange = { contactDraft = it.take(120) }, modifier = Modifier.fillMaxWidth(), label = { Text("Personal contact · private") }, supportingText = { Text("Only you can view this contact detail.") }, singleLine = true)
+                            Spacer(Modifier.height(12.dp))
                             Button(onClick = {
                                 scope.launch {
                                     busy = true
-                                    try { api.updateProfile(me.id, displayNameDraft, bioDraft); profile = api.getProfile(me.id); message = "Profile updated." }
-                                    catch (e: Exception) { message = e.message ?: "Could not update profile." }
+                                    try {
+                                        api.updateProfile(me.id, displayNameDraft, bioDraft, nicknameDraft, locationDraft, relationshipDraft)
+                                        api.updatePrivateContact(me.id, contactDraft)
+                                        profile = api.getProfile(me.id)
+                                        message = "Profile updated."
+                                    } catch (e: Exception) { message = e.message ?: "Could not update profile." }
                                     finally { busy = false }
                                 }
-                            }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = palette.accent), shape = RoundedCornerShape(14.dp)) { Text("Save profile") }
+                            }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = palette.accent), shape = RoundedCornerShape(14.dp)) {
+                                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Save profile")
+                            }
                         }
                         Spacer(Modifier.height(14.dp))
                         GlassPanel {
@@ -1036,7 +1123,6 @@ private fun HorizonApp() {
                                 Text(requests.size.toString(), color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
-                        Spacer(Modifier.weight(1f))
                         OutlinedButton(
                             onClick = {
                                 api.signOut()
@@ -1054,6 +1140,7 @@ private fun HorizonApp() {
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.danger)
                         ) {
                             Text("Sign out")
+                        }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -1269,7 +1356,7 @@ private fun HorizonField(
     )
 }
 @Composable
-private fun GlowAvatar(seed: String, size: Int) {
+private fun GlowAvatar(seed: String, size: Int, avatarUrl: String = "") {
     val palette = LocalHorizonPalette.current
     val initials = seed.trim().take(1).uppercase().ifBlank { "H" }
 
@@ -1305,7 +1392,9 @@ private fun GlowAvatar(seed: String, size: Int) {
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (seed.isBlank() || seed == "?") {
+        if (avatarUrl.isNotBlank()) {
+            AsyncImage(model = avatarUrl, contentDescription = "Profile photo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))
+        } else if (seed.isBlank() || seed == "?") {
             Image(
                 painter = painterResource(R.drawable.the_horizon),
                 contentDescription = "The Horizon logo",
@@ -1368,7 +1457,7 @@ private fun PersonRow(person: Profile?, actionLabel: String, onOpen: () -> Unit 
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            GlowAvatar(person?.username ?: "?", 44)
+            GlowAvatar(person?.username ?: "?", 44, person?.avatarUrl.orEmpty())
             Spacer(Modifier.width(12.dp))
 
             Column(Modifier.weight(1f)) {
