@@ -1,6 +1,7 @@
 package com.tahsin.thehorizon
 
 import android.content.Context
+import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -17,7 +18,11 @@ data class Profile(
     val username: String,
     val displayName: String = "",
     val avatarUrl: String = "",
-    val bio: String = ""
+    val bio: String = "",
+    val nickname: String = "",
+    val location: String = "",
+    val relationshipStatus: String = "",
+    val coverUrl: String = ""
 )
 
 data class FriendRequest(
@@ -35,6 +40,7 @@ private data class AuthSession(
 )
 
 class HorizonApi(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("horizon_session", Context.MODE_PRIVATE)
     private val base = BuildConfig.SUPABASE_URL.trimEnd('/')
     private val key = BuildConfig.SUPABASE_PUBLISHABLE_KEY
@@ -86,7 +92,7 @@ class HorizonApi(context: Context) {
         val token = currentToken()
         val json = requestArray(
 
-            "/rest/v1/profiles?select=id,user_id,username,display_name,avatar_url,bio&order=created_at.desc&limit=100",
+            "/rest/v1/profiles?select=id,user_id,username,display_name,avatar_url,bio,nickname,location,relationship_status,cover_url&order=created_at.desc&limit=100",
             token = token
         )
         buildList {
@@ -96,26 +102,106 @@ class HorizonApi(context: Context) {
 
     suspend fun getProfile(profileId: String): Profile = withContext(Dispatchers.IO) {
         val json = requestArray(
-            "/rest/v1/profiles?select=id,user_id,username,display_name,avatar_url,bio&id=eq.${enc(profileId)}&limit=1",
+            "/rest/v1/profiles?select=id,user_id,username,display_name,avatar_url,bio,nickname,location,relationship_status,cover_url&id=eq.${enc(profileId)}&limit=1",
             token = currentToken()
         )
         require(json.length() > 0) { "Profile not found." }
         json.getJSONObject(0).toProfile()
     }
 
-    suspend fun updateProfile(profileId: String, displayName: String, bio: String) = withContext(Dispatchers.IO) {
+    suspend fun updateProfile(
+        profileId: String,
+        displayName: String,
+        bio: String,
+        nickname: String,
+        location: String,
+        relationshipStatus: String
+    ) = withContext(Dispatchers.IO) {
         require(displayName.length <= 40) { "Display name must be 40 characters or fewer." }
         require(bio.length <= 160) { "Bio must be 160 characters or fewer." }
+        require(nickname.length <= 32) { "Nickname must be 32 characters or fewer." }
+        require(location.length <= 80) { "Location must be 80 characters or fewer." }
+        require(relationshipStatus.length <= 40) { "Relationship status is too long." }
         request(
             "PATCH",
             "/rest/v1/profiles?id=eq.${enc(profileId)}",
             body = JSONObject()
                 .put("display_name", displayName.trim())
                 .put("bio", bio.trim())
+                .put("nickname", nickname.trim())
+                .put("location", location.trim())
+                .put("relationship_status", relationshipStatus.trim())
                 .put("updated_at", java.time.Instant.now().toString()),
             token = currentToken(),
             prefer = "return=minimal"
         )
+    }
+
+    suspend fun getPrivateContact(profileId: String): String = withContext(Dispatchers.IO) {
+        val rows = requestArray(
+            "/rest/v1/profile_private?select=contact_text&user_id=eq.${enc(profileId)}&limit=1",
+            currentToken()
+        )
+        if (rows.length() == 0) "" else rows.getJSONObject(0).optString("contact_text")
+    }
+
+    suspend fun updatePrivateContact(profileId: String, contact: String) = withContext(Dispatchers.IO) {
+        require(contact.length <= 120) { "Contact details must be 120 characters or fewer." }
+        request(
+            "POST",
+            "/rest/v1/profile_private?on_conflict=user_id",
+            body = JSONObject()
+                .put("user_id", profileId)
+                .put("contact_text", contact.trim())
+                .put("updated_at", java.time.Instant.now().toString()),
+            token = currentToken(),
+            prefer = "resolution=merge-duplicates,return=minimal"
+        )
+    }
+
+    suspend fun uploadProfileImage(profileId: String, uri: Uri, target: String): String = withContext(Dispatchers.IO) {
+        require(target == "avatar" || target == "cover") { "Invalid image target." }
+        val resolver = appContext.contentResolver
+        val mime = resolver.getType(uri) ?: "image/jpeg"
+        require(mime in setOf("image/jpeg", "image/png", "image/webp")) { "Choose a JPG, PNG or WebP image." }
+        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw IllegalStateException("Could not read the selected image.")
+        require(bytes.size <= 5 * 1024 * 1024) { "Image must be 5 MB or smaller." }
+        val extension = when (mime) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
+        val objectPath = "${profileId}/${target}_${System.currentTimeMillis()}.${extension}"
+        val token = currentToken()
+        val connection = (URL("$base/storage/v1/object/profile-media/$objectPath").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20000
+            readTimeout = 30000
+            doOutput = true
+            setRequestProperty("apikey", key)
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Content-Type", mime)
+            setRequestProperty("x-upsert", "false")
+        }
+        try {
+            connection.outputStream.use { it.write(bytes) }
+            val code = connection.responseCode
+            val response = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val detail = try { JSONObject(response).optString("message") } catch (_: Exception) { response.take(180) }
+                throw IllegalStateException(detail.ifBlank { "Image upload failed (HTTP $code)." })
+            }
+        } finally {
+            connection.disconnect()
+        }
+        val publicUrl = "$base/storage/v1/object/public/profile-media/$objectPath"
+        val column = if (target == "avatar") "avatar_url" else "cover_url"
+        request(
+            "PATCH",
+            "/rest/v1/profiles?id=eq.${enc(profileId)}",
+            body = JSONObject().put(column, publicUrl).put("updated_at", java.time.Instant.now().toString()),
+            token = token,
+            prefer = "return=minimal"
+        )
+        publicUrl
     }
 
     suspend fun getIncomingRequests(myProfileId: String): List<FriendRequest> = withContext(Dispatchers.IO) {
@@ -226,7 +312,7 @@ class HorizonApi(context: Context) {
  private suspend fun loadProfile(id: String, token: String? = null): Profile {
         val auth = token ?: currentToken()
         val arr = requestArray(
-            "/rest/v1/profiles?select=id,user_id,username,display_name,avatar_url,bio&id=eq.${enc(id)}&limit=1",
+            "/rest/v1/profiles?select=id,user_id,username,display_name,avatar_url,bio,nickname,location,relationship_status,cover_url&id=eq.${enc(id)}&limit=1",
             token = auth
         )
         require(arr.length() > 0) {
@@ -294,7 +380,11 @@ class HorizonApi(context: Context) {
         username = optString("username"),
         displayName = optString("display_name"),
         avatarUrl = optString("avatar_url"),
-        bio = optString("bio")
+        bio = optString("bio"),
+        nickname = optString("nickname"),
+        location = optString("location"),
+        relationshipStatus = optString("relationship_status"),
+        coverUrl = optString("cover_url")
     )
 
     private fun requestArray(path: String, token: String): JSONArray =
