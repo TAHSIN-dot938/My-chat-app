@@ -666,7 +666,6 @@ private fun HorizonApp() {
                                 }
                             }
                         }
-                    }
                     } else if (tab == 2) {
                         if (selectedChat == null) {
                             Text("Your conversations", color = Lilac, fontWeight = FontWeight.Bold)
@@ -806,7 +805,6 @@ private fun HorizonApp() {
                                 ) { Text("Send", fontWeight = FontWeight.Bold) }
                             }
                         }
-                    }
                     } else if (tab == 3) {
                         GlassPanel {
                             Row(verticalAlignment = Alignment.CenterVertically) {
