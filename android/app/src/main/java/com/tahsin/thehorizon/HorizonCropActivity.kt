@@ -132,6 +132,15 @@ class HorizonCropActivity : ComponentActivity() {
         root.addView(actions)
 
         setContentView(root)
+        usePhoto.isEnabled = false
+        cropView.setOnSetImageUriCompleteListener { _, _, error ->
+            if (error != null) {
+                setResult(Activity.RESULT_CANCELED)
+                finish()
+            } else {
+                usePhoto.isEnabled = true
+            }
+        }
         cropView.setImageUriAsync(sourceUri)
     }
 
