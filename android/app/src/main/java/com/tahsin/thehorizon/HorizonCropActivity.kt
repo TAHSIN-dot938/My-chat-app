@@ -123,7 +123,7 @@ class HorizonCropActivity : ComponentActivity() {
                         finish()
                     }
                 }
-                cropView.getCroppedImageAsync()
+                cropView.croppedImageAsync()
             }
         }
         actions.addView(usePhoto, LinearLayout.LayoutParams(0, dp(50), 1f).apply {
