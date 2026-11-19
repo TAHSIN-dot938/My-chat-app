@@ -128,6 +128,13 @@ class MainActivity : ComponentActivity() {
 private fun HorizonRoot() {
     var showSplash by remember { mutableStateOf(true) }
     var showSplashContent by remember { mutableStateOf(false) }
+    val splashTransition = rememberInfiniteTransition(label = "horizon-splash-glow")
+    val splashGlow by splashTransition.animateFloat(
+        initialValue = 0.28f,
+        targetValue = 0.68f,
+        animationSpec = infiniteRepeatable(tween(1500), RepeatMode.Reverse),
+        label = "horizon-splash-glow-alpha"
+    )
 
     LaunchedEffect(Unit) {
         showSplashContent = true
@@ -167,7 +174,7 @@ private fun HorizonRoot() {
                     visible = showSplashContent,
                     enter = fadeIn(animationSpec = tween(1100)) +
                         slideInVertically(
-                            initialOffsetY = { it / 5 },
+                            initialOffsetY = { it / 3 },
                             animationSpec = tween(1100)
                         )
                 ) {
@@ -180,8 +187,18 @@ private fun HorizonRoot() {
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .size(154.dp)
-                                .shadow(28.dp, CircleShape)
-                                .clip(CircleShape)
+                                .shadow(
+                                    30.dp,
+                                    CircleShape,
+                                    ambientColor = Violet.copy(alpha = splashGlow),
+                                    spotColor = Lilac.copy(alpha = splashGlow)
+                                )
+                                .background(Color(0xFF100B1D), CircleShape)
+                                .graphicsLayer {
+                                    val pulse = 0.985f + splashGlow * 0.025f
+                                    scaleX = pulse
+                                    scaleY = pulse
+                                }
                                 .border(
                                     2.dp,
                                     Brush.linearGradient(
