@@ -4,8 +4,8 @@
     <application
         android:allowBackup="false"
         android:label="The Horizon"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:icon="@drawable/horizon_launcher"
+        android:roundIcon="@drawable/horizon_launcher"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:supportsRtl="true"><activity
             android:name=".MainActivity"
@@ -15,6 +15,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".HorizonCropActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
         <service
             android:name=".HorizonMessagingService"
             android:exported="false">
