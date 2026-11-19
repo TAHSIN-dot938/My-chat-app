@@ -1184,7 +1184,7 @@ private fun HorizonApp() {
             }
             if (profile != null) {
                     NavigationBar(
-                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, bottom = 8.dp).navigationBarsPadding(),
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp).navigationBarsPadding(),
                         containerColor = palette.nav,
                         contentColor = palette.highlight,
                         tonalElevation = 0.dp
