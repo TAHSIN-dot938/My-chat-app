@@ -20,6 +20,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
@@ -129,28 +134,71 @@ class MainActivity : ComponentActivity() {
 private fun HorizonRoot() {
     var showSplash by remember { mutableStateOf(true) }
     var showSplashContent by remember { mutableStateOf(false) }
-    val splashTransition = rememberInfiniteTransition(label = "horizon-splash-glow")
-    val splashGlow by splashTransition.animateFloat(
-        initialValue = 0.28f,
-        targetValue = 0.68f,
-        animationSpec = infiniteRepeatable(tween(1500), RepeatMode.Reverse),
-        label = "horizon-splash-glow-alpha"
+
+    val introMotion = rememberInfiniteTransition(label = "horizon-intro-motion")
+    val orbitRotation by introMotion.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(18000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "horizon-orbit-rotation"
+    )
+    val particleDrift by introMotion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(9000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "horizon-particle-drift"
+    )
+    val glowPulse by introMotion.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.78f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1350),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "horizon-logo-glow"
+    )
+    val cameraScale by animateFloatAsState(
+        targetValue = if (showSplashContent) 1.045f else 1.14f,
+        animationSpec = tween(4900, easing = LinearEasing),
+        label = "horizon-camera-push"
+    )
+    val reveal by animateFloatAsState(
+        targetValue = if (showSplashContent) 1f else 0f,
+        animationSpec = tween(1000),
+        label = "horizon-intro-reveal"
+    )
+    val loadingProgress by animateFloatAsState(
+        targetValue = if (showSplashContent) 1f else 0f,
+        animationSpec = tween(4550, easing = LinearEasing),
+        label = "horizon-loading-progress"
     )
 
     LaunchedEffect(Unit) {
+        delay(120)
         showSplashContent = true
-        delay(3200)
+        delay(4900)
         showSplash = false
     }
 
     if (showSplash) {
-        Box(modifier = Modifier.fillMaxSize()) {
-
+        Box(modifier = Modifier.fillMaxSize().background(Color(0xFF070514))) {
             Image(
                 painter = painterResource(R.drawable.horizon_splash),
-                contentDescription = "Horizon cosmic background",
+                contentDescription = "The Horizon cinematic intro",
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = cameraScale
+                        scaleY = cameraScale
+                        alpha = 0.72f + reveal * 0.28f
+                    }
             )
 
             Box(
@@ -158,78 +206,144 @@ private fun HorizonRoot() {
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            listOf(
-                                Color(0xCC080511),
-                                Color(0x55200F3A),
-                                Color(0xEE080511)
+                            colorStops = arrayOf(
+                                0.0f to Color(0xB8070416),
+                                0.34f to Color(0x22100624),
+                                0.68f to Color(0x55100624),
+                                1.0f to Color(0xF5070414)
                             )
                         )
                     )
             )
 
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                AnimatedVisibility(
-                    visible = showSplashContent,
-                    enter = fadeIn(animationSpec = tween(1100)) +
-                        slideInVertically(
-                            initialOffsetY = { it / 3 },
-                            animationSpec = tween(1100)
-                        )
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Image(
-                            painter = painterResource(R.drawable.the_horizon),
-                            contentDescription = "The Horizon logo",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .size(154.dp)
-                                .shadow(
-                                    30.dp,
-                                    CircleShape,
-                                    ambientColor = Violet.copy(alpha = splashGlow),
-                                    spotColor = Lilac.copy(alpha = splashGlow)
-                                )
-                                .background(Color(0xFF100B1D), CircleShape)
-                                .graphicsLayer {
-                                    val pulse = 0.985f + splashGlow * 0.025f
-                                    scaleX = pulse
-                                    scaleY = pulse
-                                }
-                                .border(
-                                    2.dp,
-                                    Brush.linearGradient(
-                                        listOf(Lilac, Violet, Color.White)
-                                    ),
-                                    CircleShape
-                                )
-                        )
-
-                        Spacer(Modifier.height(28.dp))
-
-                        Text(
-                            "THE HORIZON",
-                            color = Color.White,
-                            fontSize = 27.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 4.sp
-                        )
-
-                        Spacer(Modifier.height(14.dp))
-
-                        Text(
-                            "XENIOS IS WELCOMING YOU",
-                            color = Lilac,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp
-                        )
-                    }
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val center = Offset(size.width * 0.5f, size.height * 0.49f)
+                val orbitWidth = size.width * 0.66f
+                val orbitHeight = size.height * 0.105f
+                rotate(orbitRotation, center) {
+                    drawOval(
+                        brush = Brush.linearGradient(
+                            listOf(
+                                Color.Transparent,
+                                Lilac.copy(alpha = 0.82f),
+                                Violet.copy(alpha = 0.18f),
+                                Color.Transparent
+                            )
+                        ),
+                        topLeft = Offset(center.x - orbitWidth / 2f, center.y - orbitHeight / 2f),
+                        size = Size(orbitWidth, orbitHeight),
+                        style = Stroke(width = 1.6.dp.toPx())
+                    )
                 }
+                rotate(-orbitRotation * 0.72f, center) {
+                    drawOval(
+                        color = Violet.copy(alpha = 0.26f + glowPulse * 0.22f),
+                        topLeft = Offset(center.x - orbitWidth * 0.43f, center.y - orbitHeight * 0.82f),
+                        size = Size(orbitWidth * 0.86f, orbitHeight * 1.64f),
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                }
+
+                for (i in 0 until 42) {
+                    val x = (i * 83f % size.width)
+                    val baseY = (i * 137f % size.height)
+                    val y = (baseY - particleDrift * size.height * 0.22f + size.height) % size.height
+                    val radius = if (i % 7 == 0) 2.2.dp.toPx() else 1.1.dp.toPx()
+                    val alpha = 0.12f + ((i % 5) * 0.055f) + glowPulse * 0.12f
+                    drawCircle(
+                        color = if (i % 4 == 0) Lilac.copy(alpha = alpha) else Color.White.copy(alpha = alpha * 0.72f),
+                        radius = radius,
+                        center = Offset(x, y)
+                    )
+                }
+            }
+
+            Image(
+                painter = painterResource(R.drawable.horizon_brand_mark),
+                contentDescription = "The Horizon H emblem",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(y = (-4).dp)
+                    .size(148.dp)
+                    .shadow(
+                        elevation = 30.dp,
+                        shape = CircleShape,
+                        ambientColor = Violet.copy(alpha = glowPulse),
+                        spotColor = Lilac.copy(alpha = glowPulse)
+                    )
+                    .graphicsLayer {
+                        alpha = reveal
+                        val scale = 0.82f + glowPulse * 0.20f
+                        scaleX = scale
+                        scaleY = scale
+                        rotationZ = orbitRotation * 0.035f
+                    }
+            )
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 20.dp, end = 20.dp)
+                    .graphicsLayer { alpha = reveal }
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(Color(0x6621163B))
+                    .border(1.dp, Lilac.copy(alpha = 0.42f), RoundedCornerShape(30.dp))
+                    .clickable { showSplash = false }
+                    .padding(horizontal = 16.dp, vertical = 9.dp)
+            ) {
+                Text("SKIP  ›", color = Lilac, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            }
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 30.dp)
+                    .padding(bottom = 42.dp)
+                    .graphicsLayer { alpha = reveal },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    "THE HORIZON",
+                    color = Color.White,
+                    fontSize = 27.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 4.sp
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "XENIOS IS WELCOMING YOU",
+                    color = Lilac,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.5.sp,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(22.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x665D4389))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(loadingProgress.coerceIn(0f, 1f))
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(Brush.horizontalGradient(listOf(Violet, Lilac, Color.White)))
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "CONNECT  •  CHAT  •  EXPLORE  •  TOGETHER",
+                    color = Color(0xFFBFA9E6),
+                    fontSize = 9.sp,
+                    letterSpacing = 1.5.sp,
+                    textAlign = TextAlign.Center
+                )
             }
         }
     } else {
@@ -479,7 +593,7 @@ private fun HorizonApp() {
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
-                            painter = painterResource(R.drawable.the_horizon),
+                            painter = painterResource(R.drawable.horizon_brand_mark),
                             contentDescription = "The Horizon logo",
                             modifier = Modifier
                                 .fillMaxSize()
@@ -538,7 +652,7 @@ private fun HorizonApp() {
                                 contentAlignment = Alignment.Center
                             ) {
                                 Image(
-                                    painter = painterResource(R.drawable.the_horizon),
+                                    painter = painterResource(R.drawable.horizon_brand_mark),
                                     contentDescription = "The Horizon",
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier
@@ -1433,7 +1547,7 @@ private fun GlowAvatar(seed: String, size: Int, avatarUrl: String = "") {
             AsyncImage(model = avatarUrl, contentDescription = "Profile photo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))
         } else if (seed.isBlank() || seed == "?") {
             Image(
-                painter = painterResource(R.drawable.the_horizon),
+                painter = painterResource(R.drawable.horizon_brand_mark),
                 contentDescription = "The Horizon logo",
                 modifier = Modifier.fillMaxSize().padding((size / 5).dp)
             )
