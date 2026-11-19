@@ -16,6 +16,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.tween
 import androidx.activity.ComponentActivity
 import coil.compose.AsyncImage
+import coil.ImageLoader
+import coil.decode.GifDecoder
+import coil.decode.ImageDecoderDecoder
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -134,7 +137,16 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun HorizonRoot() {
-    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    val introContext = androidx.compose.ui.platform.LocalContext.current
+    val activity = introContext as? android.app.Activity
+    val introImageLoader = remember {
+        ImageLoader.Builder(introContext)
+            .components {
+                if (Build.VERSION.SDK_INT >= 28) add(ImageDecoderDecoder.Factory())
+                else add(GifDecoder.Factory())
+            }
+            .build()
+    }
     var showSplash by remember { mutableStateOf(true) }
     var showSplashContent by remember { mutableStateOf(false) }
 
@@ -205,16 +217,17 @@ private fun HorizonRoot() {
 
     if (showSplash) {
         Box(modifier = Modifier.fillMaxSize().background(Color(0xFF070514))) {
-            Image(
-                painter = painterResource(R.drawable.horizon_splash),
-                contentDescription = "The Horizon cinematic intro",
+            AsyncImage(
+                model = R.drawable.horizon_intro,
+                imageLoader = introImageLoader,
+                contentDescription = "The Horizon animated cinematic intro",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
                         scaleX = cameraScale
                         scaleY = cameraScale
-                        alpha = 0.72f + reveal * 0.28f
+                        alpha = 0.88f + reveal * 0.12f
                     }
             )
 
@@ -233,71 +246,6 @@ private fun HorizonRoot() {
                     )
             )
 
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val center = Offset(size.width * 0.5f, size.height * 0.49f)
-                val orbitWidth = size.width * 0.66f
-                val orbitHeight = size.height * 0.105f
-                rotate(orbitRotation, center) {
-                    drawOval(
-                        brush = Brush.linearGradient(
-                            listOf(
-                                Color.Transparent,
-                                Lilac.copy(alpha = 0.82f),
-                                Violet.copy(alpha = 0.18f),
-                                Color.Transparent
-                            )
-                        ),
-                        topLeft = Offset(center.x - orbitWidth / 2f, center.y - orbitHeight / 2f),
-                        size = Size(orbitWidth, orbitHeight),
-                        style = Stroke(width = 1.6.dp.toPx())
-                    )
-                }
-                rotate(-orbitRotation * 0.72f, center) {
-                    drawOval(
-                        color = Violet.copy(alpha = 0.26f + glowPulse * 0.22f),
-                        topLeft = Offset(center.x - orbitWidth * 0.43f, center.y - orbitHeight * 0.82f),
-                        size = Size(orbitWidth * 0.86f, orbitHeight * 1.64f),
-                        style = Stroke(width = 1.dp.toPx())
-                    )
-                }
-
-                for (i in 0 until 42) {
-                    val x = (i * 83f % size.width)
-                    val baseY = (i * 137f % size.height)
-                    val y = (baseY - particleDrift * size.height * 0.22f + size.height) % size.height
-                    val radius = if (i % 7 == 0) 2.2.dp.toPx() else 1.1.dp.toPx()
-                    val alpha = 0.12f + ((i % 5) * 0.055f) + glowPulse * 0.12f
-                    drawCircle(
-                        color = if (i % 4 == 0) Lilac.copy(alpha = alpha) else Color.White.copy(alpha = alpha * 0.72f),
-                        radius = radius,
-                        center = Offset(x, y)
-                    )
-                }
-            }
-
-            Image(
-                painter = painterResource(R.drawable.horizon_brand_mark),
-                contentDescription = "The Horizon H emblem",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = (-4).dp)
-                    .size(148.dp)
-                    .shadow(
-                        elevation = 30.dp,
-                        shape = CircleShape,
-                        ambientColor = Violet.copy(alpha = glowPulse),
-                        spotColor = Lilac.copy(alpha = glowPulse)
-                    )
-                    .graphicsLayer {
-                        alpha = reveal
-                        val scale = 0.82f + glowPulse * 0.20f
-                        scaleX = scale
-                        scaleY = scale
-                        rotationZ = orbitRotation * 0.035f
-                    }
-            )
-
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -312,56 +260,7 @@ private fun HorizonRoot() {
                 Text("SKIP  ›", color = Lilac, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
             }
 
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = 30.dp)
-                    .padding(bottom = 42.dp)
-                    .graphicsLayer { alpha = reveal },
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    "THE HORIZON",
-                    color = Color.White,
-                    fontSize = 27.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 4.sp
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "XENIOS IS WELCOMING YOU",
-                    color = Lilac,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.5.sp,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(22.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(Color(0x665D4389))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(loadingProgress.coerceIn(0f, 1f))
-                            .fillMaxHeight()
-                            .clip(CircleShape)
-                            .background(Brush.horizontalGradient(listOf(Violet, Lilac, Color.White)))
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "CONNECT  •  CHAT  •  EXPLORE  •  TOGETHER",
-                    color = Color(0xFFBFA9E6),
-                    fontSize = 9.sp,
-                    letterSpacing = 1.5.sp,
-                    textAlign = TextAlign.Center
-                )
-            }
+
         }
     } else {
         HorizonApp()
