@@ -232,6 +232,42 @@ private fun HorizonRoot() {
                     )
             )
 
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val center = Offset(size.width * 0.5f, size.height * 0.55f)
+                val orbitWidth = size.width * 0.62f
+                val orbitHeight = size.height * 0.085f
+                rotate(orbitRotation, center) {
+                    drawOval(
+                        brush = Brush.linearGradient(
+                            listOf(Color.Transparent, Lilac.copy(alpha = 0.88f), Violet.copy(alpha = 0.16f), Color.Transparent)
+                        ),
+                        topLeft = Offset(center.x - orbitWidth / 2f, center.y - orbitHeight / 2f),
+                        size = Size(orbitWidth, orbitHeight),
+                        style = Stroke(width = 1.8.dp.toPx())
+                    )
+                }
+                rotate(-orbitRotation * 0.72f, center) {
+                    drawOval(
+                        color = Violet.copy(alpha = 0.24f + glowPulse * 0.24f),
+                        topLeft = Offset(center.x - orbitWidth * 0.43f, center.y - orbitHeight * 0.82f),
+                        size = Size(orbitWidth * 0.86f, orbitHeight * 1.64f),
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                }
+                for (i in 0 until 34) {
+                    val x = i * 83f % size.width
+                    val baseY = i * 137f % size.height
+                    val y = (baseY - particleDrift * size.height * 0.20f + size.height) % size.height
+                    val radius = if (i % 7 == 0) 2.dp.toPx() else 1.dp.toPx()
+                    val alpha = 0.10f + (i % 5) * 0.045f + glowPulse * 0.10f
+                    drawCircle(
+                        color = if (i % 4 == 0) Lilac.copy(alpha = alpha) else Color.White.copy(alpha = alpha * 0.7f),
+                        radius = radius,
+                        center = Offset(x, y)
+                    )
+                }
+            }
+
             Image(
                 painter = painterResource(R.drawable.horizon_brand_mark),
                 contentDescription = "The Horizon crystal emblem",
