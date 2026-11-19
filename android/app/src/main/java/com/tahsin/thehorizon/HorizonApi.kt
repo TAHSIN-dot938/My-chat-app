@@ -11,6 +11,14 @@ import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 
 data class Profile(
     val id: String,
@@ -308,6 +316,106 @@ class HorizonApi(context: Context) {
             token = currentToken(),
             prefer = "return=minimal"
         )
+    }
+
+    class MessageSubscription internal constructor(
+        private val socket: WebSocket,
+        private val heartbeat: ScheduledExecutorService
+    ) {
+        fun close() {
+            heartbeat.shutdownNow()
+            socket.close(1000, "Chat screen closed")
+        }
+    }
+
+    suspend fun subscribeToMessages(
+        conversationId: String,
+        onChange: () -> Unit,
+        onError: (String) -> Unit
+    ): MessageSubscription = withContext(Dispatchers.IO) {
+        val token = currentToken()
+        val topic = "realtime:conversation-$conversationId"
+        val heartbeat = Executors.newSingleThreadScheduledExecutor()
+        val client = OkHttpClient.Builder()
+            .pingInterval(25, TimeUnit.SECONDS)
+            .build()
+        val socketUrl = base.replaceFirst("https://", "wss://")
+            .replaceFirst("http://", "ws://") +
+            "/realtime/v1/websocket?apikey=${enc(key)}&vsn=1.0.0"
+        val request = Request.Builder()
+            .url(socketUrl)
+            .header("Authorization", "Bearer $token")
+            .build()
+        val socket = client.newWebSocket(request, object : WebSocketListener() {
+            private var ref = 1
+
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                val config = JSONObject()
+                    .put("broadcast", JSONObject().put("ack", false).put("self", false))
+                    .put("presence", JSONObject().put("enabled", false))
+                    .put("postgres_changes", JSONArray().put(
+                        JSONObject()
+                            .put("event", "INSERT")
+                            .put("schema", "public")
+                            .put("table", "messages")
+                            .put("filter", "conversation_id=eq.$conversationId")
+                    ))
+                    .put("private", false)
+                val payload = JSONObject()
+                    .put("config", config)
+                    .put("access_token", token)
+                val joinRef = (ref++).toString()
+                webSocket.send(
+                    JSONObject()
+                        .put("topic", topic)
+                        .put("event", "phx_join")
+                        .put("payload", payload)
+                        .put("ref", joinRef)
+                        .put("join_ref", joinRef)
+                        .toString()
+                )
+                heartbeat.scheduleAtFixedRate({
+                    val heartbeatRef = (ref++).toString()
+                    webSocket.send(
+                        JSONObject()
+                            .put("topic", "phoenix")
+                            .put("event", "heartbeat")
+                            .put("payload", JSONObject())
+                            .put("ref", heartbeatRef)
+                            .toString()
+                    )
+                }, 20, 20, TimeUnit.SECONDS)
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                try {
+                    val event = JSONObject(text)
+                    when (event.optString("event")) {
+                        "postgres_changes" -> onChange()
+                        "phx_error", "phx_close" -> onError("Live message connection closed.")
+                        "phx_reply" -> {
+                            val payload = event.optJSONObject("payload")
+                            if (payload?.optString("status") == "error") {
+                                onError(payload.optJSONObject("response")?.toString()
+                                    ?: "Realtime subscription was rejected.")
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Ignore malformed frames; the REST refresh remains available.
+                }
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                heartbeat.shutdownNow()
+                onError(t.message ?: "Live message connection failed.")
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                heartbeat.shutdownNow()
+            }
+        })
+        MessageSubscription(socket, heartbeat)
     }
  private suspend fun loadProfile(id: String, token: String? = null): Profile {
         val auth = token ?: currentToken()
