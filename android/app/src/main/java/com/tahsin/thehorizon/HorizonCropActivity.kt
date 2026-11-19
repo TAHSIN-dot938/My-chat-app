@@ -57,13 +57,13 @@ class HorizonCropActivity : ComponentActivity() {
 
         cropView = CropImageView(this).apply {
             setBackgroundColor(android.graphics.Color.rgb(18, 13, 31))
-            setGuidelines(CropImageView.Guidelines.ON)
+            guidelines = CropImageView.Guidelines.ON
             setFixedAspectRatio(true)
             if (target == TARGET_AVATAR) {
-                setCropShape(CropImageView.CropShape.OVAL)
+                cropShape = CropImageView.CropShape.OVAL
                 setAspectRatio(1, 1)
             } else {
-                setCropShape(CropImageView.CropShape.RECTANGLE)
+                cropShape = CropImageView.CropShape.RECTANGLE
                 setAspectRatio(16, 9)
             }
         }
