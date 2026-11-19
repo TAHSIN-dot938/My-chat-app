@@ -10,8 +10,24 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class HorizonMessagingService : FirebaseMessagingService() {
+
+    override fun onNewToken(token: String) {
+        super.onNewToken(token)
+        val userId = getSharedPreferences("horizon_session", MODE_PRIVATE)
+            .getString("user_id", null)
+        if (!userId.isNullOrBlank()) {
+            CoroutineScope(Dispatchers.IO).launch {
+                runCatching {
+                    HorizonApi(applicationContext).registerPushToken(userId, token)
+                }
+            }
+        }
+    }
 
     override fun onMessageReceived(message: RemoteMessage) {
         val title = message.notification?.title
