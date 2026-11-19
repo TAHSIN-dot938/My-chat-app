@@ -181,7 +181,7 @@ private fun HorizonRoot() {
                             modifier = Modifier
                                 .size(154.dp)
                                 .shadow(28.dp, CircleShape)
-                                .clip(CircleShape)
+                                .background(Color(0xFF100B1D), CircleShape)
                                 .border(
                                     2.dp,
                                     Brush.linearGradient(
@@ -452,8 +452,7 @@ private fun HorizonApp() {
                             contentDescription = "The Horizon logo",
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(4.dp)
-                                .clip(CircleShape),
+                                .padding(4.dp),
                             contentScale = ContentScale.Fit
                         )
                     }
