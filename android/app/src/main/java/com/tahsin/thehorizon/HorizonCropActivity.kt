@@ -123,7 +123,13 @@ class HorizonCropActivity : ComponentActivity() {
                         finish()
                     }
                 }
-                cropView.croppedImageAsync(\n                    saveCompressFormat = Bitmap.CompressFormat.JPEG,\n                    saveCompressQuality = 86,\n                    reqWidth = 1600,\n                    reqHeight = 1600,\n                    options = CropImageView.RequestSizeOptions.RESIZE_INSIDE\n                )
+                cropView.croppedImageAsync(
+                    saveCompressFormat = Bitmap.CompressFormat.JPEG,
+                    saveCompressQuality = 86,
+                    reqWidth = 1600,
+                    reqHeight = 1600,
+                    options = CropImageView.RequestSizeOptions.RESIZE_INSIDE
+                )
             }
         }
         actions.addView(usePhoto, LinearLayout.LayoutParams(0, dp(50), 1f).apply {
