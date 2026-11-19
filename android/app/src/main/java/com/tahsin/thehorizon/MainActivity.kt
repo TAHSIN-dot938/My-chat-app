@@ -460,7 +460,7 @@ private fun HorizonApp() {
                     .graphicsLayer { alpha = contentAlpha }
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = if (compactUi) 12.dp else 18.dp, vertical = if (compactUi) 8.dp else 12.dp)
+                    .padding(horizontal = if (compactUi) 12.dp else 18.dp, top = if (compactUi) 8.dp else 12.dp, bottom = if (profile != null) 88.dp else if (compactUi) 8.dp else 12.dp)
                     .then(
                         if (profile == null) {
                             Modifier
@@ -1179,8 +1179,12 @@ private fun HorizonApp() {
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(message, color = palette.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+                }
+            }
+            if (profile != null) {
                     NavigationBar(
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, bottom = 8.dp).navigationBarsPadding(),
                         containerColor = palette.nav,
                         contentColor = palette.highlight,
                         tonalElevation = 0.dp
@@ -1242,7 +1246,6 @@ private fun HorizonApp() {
                             )
                         )
                     }
-                }
             }
             ThemeTransitionOverlay(stage = themeTransitionStage, palette = palette)
         }
