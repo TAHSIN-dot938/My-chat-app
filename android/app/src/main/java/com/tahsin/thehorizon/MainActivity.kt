@@ -2,6 +2,7 @@ package com.tahsin.thehorizon
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.net.Uri
@@ -313,12 +314,25 @@ private fun HorizonApp() {
         }
     }
 
-    // Upload the gallery URI directly for stability. Cropping will be reintroduced
-    // with an in-app crop UI that does not launch a third-party crop activity.
+    val cropLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            result.data?.data?.let { croppedUri -> uploadProfileMedia(croppedUri) }
+        } else {
+            message = "Image crop cancelled."
+        }
+    }
+
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
-        if (uri != null) uploadProfileMedia(uri)
+        if (uri != null) {
+            val cropIntent = Intent(context, HorizonCropActivity::class.java)
+                .putExtra(HorizonCropActivity.EXTRA_SOURCE_URI, uri)
+                .putExtra(HorizonCropActivity.EXTRA_TARGET, imageUploadTarget)
+            cropLauncher.launch(cropIntent)
+        }
     }
 
     fun refreshHome(current: Profile) {
