@@ -471,20 +471,39 @@ private fun HorizonApp() {
             }
     }
 
-    // Keep the active conversation fresh while the chat screen is open.
-    // Leaving the chat cancels this polling loop automatically.
+    // Subscribe to database inserts for the open conversation.
+    // The subscription is closed automatically when the user leaves the chat.
     LaunchedEffect(conversationId) {
         val activeConversation = conversationId ?: return@LaunchedEffect
-        while (true) {
-            delay(2500)
-            try {
-                val latestMessages = api.getMessages(activeConversation)
-                if (conversationId == activeConversation) {
-                    chatMessages = latestMessages
+        val subscription = try {
+            api.subscribeToMessages(
+                conversationId = activeConversation,
+                onChange = {
+                    scope.launch {
+                        try {
+                            val latestMessages = api.getMessages(activeConversation)
+                            if (conversationId == activeConversation) {
+                                chatMessages = latestMessages
+                            }
+                        } catch (_: Exception) {
+                            // Keep the current chat visible during temporary REST failures.
+                        }
+                    }
+                },
+                onError = { error ->
+                    if (conversationId == activeConversation) {
+                        message = "Live updates disconnected: $error"
+                    }
                 }
-            } catch (_: Exception) {
-                // Temporary network failures should not interrupt the chat.
-            }
+            )
+        } catch (e: Exception) {
+            message = e.message ?: "Could not start live message updates."
+            return@LaunchedEffect
+        }
+        try {
+            kotlinx.coroutines.awaitCancellation()
+        } finally {
+            subscription.close()
         }
     }
 
