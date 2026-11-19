@@ -320,7 +320,7 @@ private fun HorizonApp() {
         scope.launch {
             busy = true
             try {
-                api.uploadProfileImage(current.id, current.userId, uri, target)
+                api.uploadProfileImage(current.id, current.id, uri, target)
                 profile = api.getProfile(current.id)
                 message = if (target == "avatar") "Profile photo updated." else "Cover photo updated."
             } catch (e: Exception) {
@@ -390,7 +390,7 @@ private fun HorizonApp() {
                     val fcmToken = task.result
                     scope.launch {
                         try {
-                            api.registerPushToken(currentProfile.userId, fcmToken)
+                            api.registerPushToken(currentProfile.id, fcmToken)
                         } catch (_: Exception) {
                             // Push registration must not interrupt sign-in.
                         }
