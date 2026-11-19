@@ -40,6 +40,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -132,6 +134,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun HorizonRoot() {
+    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
     var showSplash by remember { mutableStateOf(true) }
     var showSplashContent by remember { mutableStateOf(false) }
 
@@ -178,6 +181,20 @@ private fun HorizonRoot() {
         animationSpec = tween(4550, easing = LinearEasing),
         label = "horizon-loading-progress"
     )
+
+    LaunchedEffect(showSplash) {
+        val window = activity?.window ?: return@LaunchedEffect
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        if (showSplash) {
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            controller.systemBarsBehavior =
+                androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+            WindowCompat.setDecorFitsSystemWindows(window, true)
+        }
+    }
 
     LaunchedEffect(Unit) {
         delay(120)
