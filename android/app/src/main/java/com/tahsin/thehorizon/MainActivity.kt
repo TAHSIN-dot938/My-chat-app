@@ -460,7 +460,7 @@ private fun HorizonApp() {
                     .graphicsLayer { alpha = contentAlpha }
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = if (compactUi) 12.dp else 18.dp, top = if (compactUi) 8.dp else 12.dp, bottom = if (profile != null) 88.dp else if (compactUi) 8.dp else 12.dp)
+                    .padding(start = if (compactUi) 12.dp else 18.dp, end = if (compactUi) 12.dp else 18.dp, top = if (compactUi) 8.dp else 12.dp, bottom = if (profile != null) 88.dp else if (compactUi) 8.dp else 12.dp)
                     .then(
                         if (profile == null) {
                             Modifier
