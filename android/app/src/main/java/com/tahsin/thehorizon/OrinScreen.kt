@@ -50,6 +50,7 @@ internal fun OrinScreen() {
     val panelShape = RoundedCornerShape(24.dp)
 
     var conversationId by remember { mutableStateOf<String?>(null) }
+    var conversations by remember { mutableStateOf<List<OrinConversation>>(emptyList()) }
     var messages by remember { mutableStateOf<List<OrinChatMessage>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -57,7 +58,8 @@ internal fun OrinScreen() {
 
     LaunchedEffect(Unit) {
         try {
-            val latest = api.getOrinConversations().firstOrNull()
+            conversations = api.getOrinConversations()
+            val latest = conversations.firstOrNull()
             if (latest != null) {
                 conversationId = latest.id
                 messages = api.getOrinMessages(latest.id)
@@ -158,6 +160,41 @@ internal fun OrinScreen() {
                 }
             }
 
+            if (conversations.size > 1) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("RECENT CHATS", color = palette.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    conversations.take(5).forEach { item ->
+                        TextButton(
+                            onClick = {
+                                if (!loading && item.id != conversationId) {
+                                    scope.launch {
+                                        loading = true
+                                        try {
+                                            messages = api.getOrinMessages(item.id)
+                                            conversationId = item.id
+                                            status = "Conversation loaded."
+                                        } catch (error: Exception) {
+                                            status = error.message ?: "Could not load this conversation."
+                                        } finally {
+                                            loading = false
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = !loading,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                        ) {
+                            Text(
+                                (if (item.id == conversationId) "●  " else "○  ") + item.title,
+                                color = if (item.id == conversationId) palette.highlight else palette.muted,
+                                fontSize = 11.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
             if (messages.isEmpty()) {
                 Text(
                     "Hello! I'm ORIN. Ask me something and let's explore it together.",
@@ -233,6 +270,7 @@ internal fun OrinScreen() {
                                 val result = api.sendOrinMessage(conversationId, outgoing)
                                 conversationId = result.first
                                 messages = api.getOrinMessages(result.first)
+                                conversations = api.getOrinConversations()
                                 status = if (result.second.isDemo) "Demo reply saved to your private ORIN history." else "AI reply saved to your private ORIN history."
                             } catch (error: Exception) {
                                 draft = outgoing
