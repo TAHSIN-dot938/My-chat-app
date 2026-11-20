@@ -104,6 +104,8 @@ internal fun OrinScreen() {
                 }
                 Spacer(Modifier.height(12.dp))
                 Text("ORIN AI", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                Spacer(Modifier.height(6.dp))
+                Text("DEMO MODE · AI PROVIDER NOT CONNECTED", color = palette.highlight, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(5.dp))
                 Text(
                     "Your personal AI space inside The Horizon",
@@ -231,7 +233,7 @@ internal fun OrinScreen() {
                                 val result = api.sendOrinMessage(conversationId, outgoing)
                                 conversationId = result.first
                                 messages = api.getOrinMessages(result.first)
-                                status = "Conversation saved to your private ORIN history."
+                                status = if (result.second.isDemo) "Demo reply saved to your private ORIN history." else "AI reply saved to your private ORIN history."
                             } catch (error: Exception) {
                                 draft = outgoing
                                 status = error.message ?: "ORIN could not reply right now."
