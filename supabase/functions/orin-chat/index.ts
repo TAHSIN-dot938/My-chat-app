@@ -112,6 +112,8 @@ Deno.serve(async (req: Request) => {
       .order("created_at", { ascending: false })
       .limit(20);
     if (historyError) throw historyError;
+    // The query is newest-first for efficiency; model context must be chronological.
+    const history = (recentMessages ?? []).slice().reverse();
 
     let assistantMessage = "";
     let responseMode: "demo" | "ai" = "demo";
