@@ -733,6 +733,7 @@ private fun HorizonApp() {
                                     0 -> "Discover"
                                     1 -> "Friend requests"
                                     2 -> if (selectedChat == null) "Messages" else "Conversation"
+                                    3 -> "ORIN AI"
                                     else -> "Your profile"
                                 },
                                 color = Color.White,
@@ -744,6 +745,7 @@ private fun HorizonApp() {
                                     0 -> "Find people in your Horizon."
                                     1 -> "${requests.size} pending requests"
                                     2 -> "Your conversations, all in one place."
+                                    3 -> "Your personal AI space inside The Horizon."
                                     else -> "Your identity across Horizon."
                                 },
                                 color = palette.muted,
@@ -1010,6 +1012,8 @@ private fun HorizonApp() {
                             }
                         }
                     } else if (tab == 3) {
+                        OrinScreen()
+                    } else if (tab == 4) {
                         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         GlassPanel {
                             Text("YOUR PROFILE", color = palette.highlight, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -1218,6 +1222,20 @@ private fun HorizonApp() {
                         NavigationBarItem(
                             selected = tab == 3,
                             onClick = { tab = 3; selectedChat = null; conversationId = null },
+                            icon = { Text("✦", fontSize = 20.sp) },
+                            label = { Text("ORIN AI", fontSize = 9.sp) },
+                            alwaysShowLabel = true,
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = palette.highlight,
+                                selectedTextColor = palette.highlight,
+                                indicatorColor = palette.selected,
+                                unselectedIconColor = palette.muted,
+                                unselectedTextColor = palette.muted
+                            )
+                        )
+                        NavigationBarItem(
+                            selected = tab == 4,
+                            onClick = { tab = 4; selectedChat = null; conversationId = null },
                             icon = { Text("◎", fontSize = 20.sp) },
                             label = { Text("Profile", fontSize = 10.sp) },
                             alwaysShowLabel = true,
