@@ -41,7 +41,6 @@ internal fun OrinScreen() {
 
     Column(
         modifier = Modifier
-            .weight(1f)
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
