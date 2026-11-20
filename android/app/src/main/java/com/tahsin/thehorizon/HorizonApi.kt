@@ -42,7 +42,8 @@ data class OrinChatMessage(
     val id: String,
     val role: String,
     val content: String,
-    val createdAt: String
+    val createdAt: String,
+    val isDemo: Boolean = false
 )
 
 private data class AuthSession(
@@ -377,7 +378,8 @@ class HorizonApi(context: Context) {
                 id = messageJson.optString("id"),
                 role = messageJson.optString("role", "assistant"),
                 content = messageJson.optString("content"),
-                createdAt = messageJson.optString("created_at")
+                createdAt = messageJson.optString("created_at"),
+                isDemo = result.optString("mode") == "demo"
             )
         }
 
