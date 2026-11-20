@@ -68,7 +68,7 @@ private val Glass = Color(0xCC211735)
 private val Muted = Color(0xFFB8AACD)
 
 
-private data class HorizonPalette(
+internal data class HorizonPalette(
     val id: String,
     val name: String,
     val subtitle: String,
@@ -103,7 +103,7 @@ private val HorizonThemes = listOf(
     HorizonPalette("mono_stealth", "Mono Stealth", "Black and silver", Color(0xFF090A0D), Color(0xEE090A0D), Color(0xDD20232A), Color(0xF208090B), Color(0xFFBFC5D0), Color(0xFFFFFFFF), Color(0xFF5C6472), Color(0xFFFFFFFF), Color(0xFF9DA4B0), Color(0xF02A2E37), Color(0xED191C23), Color(0xF021242C), Color(0x66D3D9E4), Color(0xF00D0F14), Color(0x55616B7E), Color(0xFFFF8790), Color(0xFFBFC5D0), 18)
 )
 
-private val LocalHorizonPalette = compositionLocalOf { HorizonThemes.first() }
+internal val LocalHorizonPalette = compositionLocalOf { HorizonThemes.first() }
 
 
 class MainActivity : ComponentActivity() {
