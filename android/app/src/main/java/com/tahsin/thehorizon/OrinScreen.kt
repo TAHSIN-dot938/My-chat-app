@@ -94,15 +94,30 @@ internal fun OrinScreen() {
             ) {
                 Box(
                     modifier = Modifier
-                        .size(68.dp)
-                        .background(
-                            Brush.linearGradient(listOf(palette.highlight, palette.accent, palette.accentDeep)),
-                            CircleShape
-                        )
-                        .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape),
+                        .size(82.dp)
+                        .background(palette.highlight.copy(alpha = 0.10f), CircleShape)
+                        .border(1.dp, palette.highlight.copy(alpha = 0.35f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("✦", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Bold)
+                    Box(
+                        modifier = Modifier
+                            .size(66.dp)
+                            .background(
+                                Brush.linearGradient(listOf(palette.highlight, palette.accent, palette.accentDeep)),
+                                CircleShape
+                            )
+                            .border(1.dp, Color.White.copy(alpha = 0.65f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("O", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            "✦",
+                            modifier = Modifier.align(Alignment.TopEnd).padding(7.dp),
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text("ORIN AI", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
