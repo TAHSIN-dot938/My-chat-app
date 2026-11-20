@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -138,12 +139,21 @@ internal fun OrinScreen() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("YOUR CONVERSATION", color = palette.highlight, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                Text(
-                    "＋ New chat",
-                    color = palette.highlight,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                TextButton(
+                    onClick = {
+                        conversationId = null
+                        messages = emptyList()
+                        status = "New private conversation."
+                    },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                ) {
+                    Text(
+                        "＋ New chat",
+                        color = palette.highlight,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
 
             if (messages.isEmpty()) {
