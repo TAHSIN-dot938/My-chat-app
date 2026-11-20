@@ -32,6 +32,20 @@ data class FriendRequest(
     val status: String
 )
 
+data class OrinConversation(
+    val id: String,
+    val title: String,
+    val updatedAt: String
+)
+
+data class OrinChatMessage(
+    val id: String,
+    val role: String,
+    val content: String,
+    val createdAt: String,
+    val isDemo: Boolean = false
+)
+
 private data class AuthSession(
     val userId: String,
     val accessToken: String,
@@ -309,6 +323,66 @@ class HorizonApi(context: Context) {
             prefer = "return=minimal"
         )
     }
+    suspend fun getOrinConversations(): List<OrinConversation> = withContext(Dispatchers.IO) {
+        val rows = requestArray(
+            "/rest/v1/orin_conversations?select=id,title,updated_at&order=updated_at.desc&limit=30",
+            currentToken()
+        )
+        buildList {
+            for (i in 0 until rows.length()) {
+                val item = rows.getJSONObject(i)
+                add(OrinConversation(
+                    id = item.getString("id"),
+                    title = item.optString("title", "New conversation"),
+                    updatedAt = item.optString("updated_at")
+                ))
+            }
+        }
+    }
+
+    suspend fun getOrinMessages(conversationId: String): List<OrinChatMessage> = withContext(Dispatchers.IO) {
+        val rows = requestArray(
+            "/rest/v1/orin_messages?select=id,role,content,created_at&conversation_id=eq.${enc(conversationId)}&order=created_at.asc&limit=100",
+            currentToken()
+        )
+        buildList {
+            for (i in 0 until rows.length()) {
+                val item = rows.getJSONObject(i)
+                add(OrinChatMessage(
+                    id = item.getString("id"),
+                    role = item.getString("role"),
+                    content = item.optString("content"),
+                    createdAt = item.optString("created_at")
+                ))
+            }
+        }
+    }
+
+    suspend fun sendOrinMessage(conversationId: String?, message: String): Pair<String, OrinChatMessage> =
+        withContext(Dispatchers.IO) {
+            require(message.isNotBlank()) { "Write a message first." }
+            require(message.length <= 6000) { "Message is too long." }
+            val body = JSONObject().put("message", message.trim())
+            if (!conversationId.isNullOrBlank()) body.put("conversation_id", conversationId)
+            val result = request(
+                "POST",
+                "/functions/v1/orin-chat",
+                body = body,
+                token = currentToken()
+            )
+            val id = result.optString("conversation_id")
+            val messageJson = result.optJSONObject("message")
+                ?: throw IllegalStateException("ORIN returned an incomplete response.")
+            require(id.isNotBlank()) { "ORIN did not return a conversation ID." }
+            id to OrinChatMessage(
+                id = messageJson.optString("id"),
+                role = messageJson.optString("role", "assistant"),
+                content = messageJson.optString("content"),
+                createdAt = messageJson.optString("created_at"),
+                isDemo = result.optString("mode") == "demo"
+            )
+        }
+
  private suspend fun loadProfile(id: String, token: String? = null): Profile {
         val auth = token ?: currentToken()
         val arr = requestArray(
