@@ -165,7 +165,7 @@ class HorizonApi(context: Context) {
         }
     }
 
-    suspend fun uploadProfileImage(profileId: String, storageUserId: String, uri: Uri, target: String): String = withContext(Dispatchers.IO) {
+    suspend fun uploadProfileImage(profileId: String, uri: Uri, target: String): String = withContext(Dispatchers.IO) {
         require(target == "avatar" || target == "cover") { "Invalid image target." }
         val resolver = appContext.contentResolver
         val mime = resolver.getType(uri) ?: "image/jpeg"
@@ -174,7 +174,8 @@ class HorizonApi(context: Context) {
             ?: throw IllegalStateException("Could not read the selected image.")
         require(bytes.size <= 5 * 1024 * 1024) { "Image must be 5 MB or smaller." }
         val extension = when (mime) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
-        val objectPath = "${storageUserId}/${target}_${System.currentTimeMillis()}.${extension}"
+        // profiles.id is auth.uid(); use it so the Storage owner-folder policy always matches.
+        val objectPath = "${profileId}/${target}_${System.currentTimeMillis()}.${extension}"
         val token = currentToken()
         val connection = (URL("$base/storage/v1/object/profile-media/$objectPath").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
@@ -185,6 +186,7 @@ class HorizonApi(context: Context) {
             setRequestProperty("Authorization", "Bearer $token")
             setRequestProperty("Content-Type", mime)
             setRequestProperty("x-upsert", "false")
+            setRequestProperty("cache-control", "3600")
         }
         try {
             connection.outputStream.use { it.write(bytes) }
@@ -200,13 +202,16 @@ class HorizonApi(context: Context) {
         }
         val publicUrl = "$base/storage/v1/object/public/profile-media/$objectPath"
         val column = if (target == "avatar") "avatar_url" else "cover_url"
-        request(
+        val rows = requestRows(
             "PATCH",
             "/rest/v1/profiles?id=eq.${enc(profileId)}",
             body = JSONObject().put(column, publicUrl).put("updated_at", java.time.Instant.now().toString()),
             token = token,
-            prefer = "return=minimal"
+            prefer = "return=representation"
         )
+        check(rows.length() == 1) {
+            "Image uploaded, but the profile row was not updated. Check profile permissions."
+        }
         publicUrl
     }
 
