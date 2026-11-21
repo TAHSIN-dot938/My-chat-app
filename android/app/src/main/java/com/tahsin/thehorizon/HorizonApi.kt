@@ -122,7 +122,7 @@ class HorizonApi(context: Context) {
         require(nickname.length <= 32) { "Nickname must be 32 characters or fewer." }
         require(location.length <= 80) { "Location must be 80 characters or fewer." }
         require(relationshipStatus.length <= 40) { "Relationship status is too long." }
-        request(
+        val rows = requestRows(
             "PATCH",
             "/rest/v1/profiles?id=eq.${enc(profileId)}",
             body = JSONObject()
@@ -133,8 +133,11 @@ class HorizonApi(context: Context) {
                 .put("relationship_status", relationshipStatus.trim())
                 .put("updated_at", java.time.Instant.now().toString()),
             token = currentToken(),
-            prefer = "return=minimal"
+            prefer = "return=representation"
         )
+        check(rows.length() == 1) {
+            "Profile was not saved. The server did not confirm an updated profile row."
+        }
     }
 
     suspend fun getPrivateContact(profileId: String): String = withContext(Dispatchers.IO) {
@@ -147,7 +150,7 @@ class HorizonApi(context: Context) {
 
     suspend fun updatePrivateContact(profileId: String, contact: String) = withContext(Dispatchers.IO) {
         require(contact.length <= 120) { "Contact details must be 120 characters or fewer." }
-        request(
+        val rows = requestRows(
             "POST",
             "/rest/v1/profile_private?on_conflict=user_id",
             body = JSONObject()
@@ -155,8 +158,11 @@ class HorizonApi(context: Context) {
                 .put("contact_text", contact.trim())
                 .put("updated_at", java.time.Instant.now().toString()),
             token = currentToken(),
-            prefer = "resolution=merge-duplicates,return=minimal"
+            prefer = "resolution=merge-duplicates,return=representation"
         )
+        check(rows.length() == 1) {
+            "Private contact was not saved. The server did not confirm the profile contact row."
+        }
     }
 
     suspend fun uploadProfileImage(profileId: String, storageUserId: String, uri: Uri, target: String): String = withContext(Dispatchers.IO) {
@@ -414,6 +420,14 @@ class HorizonApi(context: Context) {
         relationshipStatus = optString("relationship_status"),
         coverUrl = optString("cover_url")
     )
+
+    private fun requestRows(
+        method: String,
+        path: String,
+        body: JSONObject? = null,
+        token: String? = null,
+        prefer: String? = null
+    ): JSONArray = JSONArray(requestRaw(method, path, body, token, prefer))
 
     private fun requestArray(path: String, token: String): JSONArray =
         JSONArray(requestRaw("GET", path, null, token, null))
