@@ -257,6 +257,7 @@ private fun HorizonApp() {
     var displayName by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
     var tab by remember { mutableStateOf(0) }
+    var editingProfile by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("A calmer place to connect.") }
     var viewingProfile by remember { mutableStateOf<Profile?>(null) }
@@ -320,7 +321,7 @@ private fun HorizonApp() {
         scope.launch {
             busy = true
             try {
-                api.uploadProfileImage(current.id, current.userId, uri, target)
+                api.uploadProfileImage(current.id, uri, target)
                 profile = api.getProfile(current.id)
                 message = if (target == "avatar") "Profile photo updated." else "Cover photo updated."
             } catch (e: Exception) {
@@ -1014,79 +1015,168 @@ private fun HorizonApp() {
                         }
                     } else if (tab == 4) {
                         OrinChatPanel(api = api, palette = palette, conversationId = orinConversationId, onConversationChange = { orinConversationId = it }, onBack = { tab = 0 }, modifier = Modifier.weight(1f))
+                    } else if (tab == 5) {
+                        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            GlassPanel {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("NOTIFICATIONS", color = palette.highlight, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                                        Text("Your Horizon activity", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Text(requests.size.toString(), color = palette.highlight, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                if (requests.isEmpty()) {
+                                    Text("You're all caught up. New friend activity will appear here.", color = palette.muted, fontSize = 13.sp)
+                                } else {
+                                    requests.forEach { request ->
+                                        val sender = people.firstOrNull { it.id == request.requesterId }
+                                        Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            GlowAvatar(sender?.username ?: "H", 42, sender?.avatarUrl ?: "")
+                                            Spacer(Modifier.width(10.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(sender?.displayName?.ifBlank { sender.username } ?: "New friend request", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                                Text("Sent you a friend request", color = palette.muted, fontSize = 11.sp)
+                                            }
+                                            Text("NEW", color = palette.highlight, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    OutlinedButton(onClick = { tab = 1 }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                                        Text("Open requests")
+                                    }
+                                }
+                            }
+                            GlassPanel {
+                                Text("YOUR CHATS", color = palette.highlight, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                                Spacer(Modifier.height(8.dp))
+                                if (friends.isEmpty()) {
+                                    Text("When you connect with friends, their conversations will be easy to reach here.", color = palette.muted, fontSize = 12.sp)
+                                } else {
+                                    friends.take(6).forEach { friend ->
+                                        Row(Modifier.fillMaxWidth().clickable {
+                                            scope.launch {
+                                                busy = true
+                                                try {
+                                                    val id = api.openConversation(friend.id)
+                                                    conversationId = id
+                                                    selectedChat = friend
+                                                    chatMessages = api.getMessages(id)
+                                                    tab = 2
+                                                } catch (e: Exception) { message = e.message ?: "Could not open chat." }
+                                                finally { busy = false }
+                                            }
+                                        }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            GlowAvatar(friend.username, 38, friend.avatarUrl)
+                                            Spacer(Modifier.width(10.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(friend.displayName.ifBlank { friend.username }, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                                Text("Open conversation", color = palette.muted, fontSize = 10.sp)
+                                            }
+                                            Text("›", color = palette.highlight, fontSize = 22.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     } else if (tab == 3) {
                         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         GlassPanel {
-                            Text("YOUR PROFILE", color = palette.highlight, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                            Spacer(Modifier.height(10.dp))
-                            if (me.coverUrl.isNotBlank()) {
-                                AsyncImage(
-                                    model = me.coverUrl,
-                                    contentDescription = "Profile cover photo",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(18.dp))
-                                )
+                            if (editingProfile) {
+                                Text("EDIT PROFILE", color = palette.highlight, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                                Spacer(Modifier.height(10.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    OutlinedButton(onClick = { imageUploadTarget = "avatar"; imagePicker.launch("image/*") }, modifier = Modifier.weight(1f), enabled = !busy, shape = RoundedCornerShape(12.dp)) {
+                                        Text("Change photo", fontSize = 11.sp)
+                                    }
+                                    OutlinedButton(onClick = { imageUploadTarget = "cover"; imagePicker.launch("image/*") }, modifier = Modifier.weight(1f), enabled = !busy, shape = RoundedCornerShape(12.dp)) {
+                                        Text("Change cover", fontSize = 11.sp)
+                                    }
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                OutlinedTextField(value = displayNameDraft, onValueChange = { displayNameDraft = it.take(40) }, modifier = Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true)
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedTextField(value = nicknameDraft, onValueChange = { nicknameDraft = it.take(32) }, modifier = Modifier.fillMaxWidth(), label = { Text("Nickname") }, singleLine = true)
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedTextField(value = bioDraft, onValueChange = { bioDraft = it.take(160) }, modifier = Modifier.fillMaxWidth(), label = { Text("Bio · up to 160 characters") }, minLines = 3, maxLines = 4)
+                                Text("${bioDraft.length}/160", color = palette.muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedTextField(value = locationDraft, onValueChange = { locationDraft = it.take(80) }, modifier = Modifier.fillMaxWidth(), label = { Text("Location (optional)") }, singleLine = true)
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedTextField(value = relationshipDraft, onValueChange = { relationshipDraft = it.take(40) }, modifier = Modifier.fillMaxWidth(), label = { Text("Relationship status (optional)") }, singleLine = true)
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedTextField(value = contactDraft, onValueChange = { contactDraft = it.take(120) }, modifier = Modifier.fillMaxWidth(), label = { Text("Personal contact · private") }, supportingText = { Text("Only you can view this contact detail.") }, singleLine = true)
+                                Spacer(Modifier.height(12.dp))
+                                Button(onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        try {
+                                            api.updateProfile(me.id, displayNameDraft, bioDraft, nicknameDraft, locationDraft, relationshipDraft)
+                                            api.updatePrivateContact(me.id, contactDraft)
+                                            profile = api.getProfile(me.id)
+                                            editingProfile = false
+                                            message = "Profile updated and saved."
+                                        } catch (e: Exception) { message = e.message ?: "Could not update profile." }
+                                        finally { busy = false }
+                                    }
+                                }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = palette.accent), shape = RoundedCornerShape(14.dp)) {
+                                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Save changes")
+                                }
+                                TextButton(onClick = {
+                                    displayNameDraft = me.displayName
+                                    nicknameDraft = me.nickname
+                                    bioDraft = me.bio
+                                    locationDraft = me.location
+                                    relationshipDraft = me.relationshipStatus
+                                    scope.launch { contactDraft = try { api.getPrivateContact(me.id) } catch (_: Exception) { "" } }
+                                    editingProfile = false
+                                }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Cancel", color = palette.muted) }
                             } else {
-                                Box(
-                                    Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(18.dp))
-                                        .background(Brush.linearGradient(listOf(palette.panelTop, palette.accentDeep, palette.panelBottom))),
-                                    contentAlignment = Alignment.Center
-                                ) { Text("YOUR HORIZON COVER", color = palette.highlight, fontSize = 10.sp, letterSpacing = 2.sp) }
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                OutlinedButton(
-                                    onClick = { imageUploadTarget = "cover"; imagePicker.launch("image/*") },
-                                    modifier = Modifier.weight(1f), enabled = !busy, shape = RoundedCornerShape(12.dp)
-                                ) { Text("Change cover", fontSize = 11.sp) }
-                                OutlinedButton(
-                                    onClick = { imageUploadTarget = "avatar"; imagePicker.launch("image/*") },
-                                    modifier = Modifier.weight(1f), enabled = !busy, shape = RoundedCornerShape(12.dp)
-                                ) { Text("Change profile photo", fontSize = 11.sp) }
-                            }
-                            Spacer(Modifier.height(16.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                GlowAvatar(me.username, 72, me.avatarUrl)
-                                Spacer(Modifier.width(16.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(me.displayName.ifBlank { me.username }, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                                    Text("@${me.username}", color = palette.highlight, fontSize = 13.sp)
-                                    if (me.nickname.isNotBlank()) Text("“${me.nickname}”", color = palette.muted, fontSize = 12.sp)
+                                Text("YOUR PROFILE", color = palette.highlight, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                                Spacer(Modifier.height(10.dp))
+                                if (me.coverUrl.isNotBlank()) {
+                                    AsyncImage(model = me.coverUrl, contentDescription = "Profile cover photo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(18.dp)))
+                                } else {
+                                    Box(Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(palette.panelTop, palette.accentDeep, palette.panelBottom))), contentAlignment = Alignment.Center) {
+                                        Text("YOUR HORIZON COVER", color = palette.highlight, fontSize = 10.sp, letterSpacing = 2.sp)
+                                    }
                                 }
-                            }
-                            Spacer(Modifier.height(14.dp))
-                            Text("HORIZON ID", color = palette.muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
-                            Spacer(Modifier.height(5.dp))
-                            Text(me.userId, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(14.dp))
-                            Text("ABOUT YOU", color = palette.highlight, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                            Spacer(Modifier.height(7.dp))
-                            OutlinedTextField(value = displayNameDraft, onValueChange = { displayNameDraft = it.take(40) }, modifier = Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true)
-                            Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(value = nicknameDraft, onValueChange = { nicknameDraft = it.take(32) }, modifier = Modifier.fillMaxWidth(), label = { Text("Nickname · up to 32 characters") }, singleLine = true)
-                            Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(value = bioDraft, onValueChange = { bioDraft = it.take(160) }, modifier = Modifier.fillMaxWidth(), label = { Text("Bio · up to 160 characters") }, minLines = 3, maxLines = 4)
-                            Text("${bioDraft.length}/160", color = palette.muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
-                            Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(value = locationDraft, onValueChange = { locationDraft = it.take(80) }, modifier = Modifier.fillMaxWidth(), label = { Text("Location (optional)") }, singleLine = true)
-                            Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(value = relationshipDraft, onValueChange = { relationshipDraft = it.take(40) }, modifier = Modifier.fillMaxWidth(), label = { Text("Relationship status (optional)") }, singleLine = true)
-                            Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(value = contactDraft, onValueChange = { contactDraft = it.take(120) }, modifier = Modifier.fillMaxWidth(), label = { Text("Personal contact · private") }, supportingText = { Text("Only you can view this contact detail.") }, singleLine = true)
-                            Spacer(Modifier.height(12.dp))
-                            Button(onClick = {
-                                scope.launch {
-                                    busy = true
-                                    try {
-                                        api.updateProfile(me.id, displayNameDraft, bioDraft, nicknameDraft, locationDraft, relationshipDraft)
-                                        api.updatePrivateContact(me.id, contactDraft)
-                                        profile = api.getProfile(me.id)
-                                        message = "Profile updated."
-                                    } catch (e: Exception) { message = e.message ?: "Could not update profile." }
-                                    finally { busy = false }
+                                Spacer(Modifier.height(14.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    GlowAvatar(me.username, 76, me.avatarUrl)
+                                    Spacer(Modifier.width(14.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(me.displayName.ifBlank { me.username }, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                                        Text("@${me.username}", color = palette.highlight, fontSize = 13.sp)
+                                        if (me.nickname.isNotBlank()) Text("“${me.nickname}”", color = palette.muted, fontSize = 12.sp)
+                                    }
                                 }
-                            }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = palette.accent), shape = RoundedCornerShape(14.dp)) {
-                                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Save profile")
+                                Spacer(Modifier.height(14.dp))
+                                Text("HORIZON ID", color = palette.muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                                Text(me.userId, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(12.dp))
+                                Text("ABOUT", color = palette.highlight, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                                Text(me.bio.ifBlank { "No bio added yet." }, color = Color.White, fontSize = 13.sp)
+                                Spacer(Modifier.height(12.dp))
+                                listOf("Nickname" to me.nickname, "Location" to me.location, "Relationship" to me.relationshipStatus).forEach { (label, value) ->
+                                    if (value.isNotBlank()) {
+                                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(label, color = palette.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                            Text(value, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(14.dp))
+                                Button(onClick = {
+                                    displayNameDraft = me.displayName
+                                    nicknameDraft = me.nickname
+                                    bioDraft = me.bio
+                                    locationDraft = me.location
+                                    relationshipDraft = me.relationshipStatus
+                                    scope.launch { contactDraft = try { api.getPrivateContact(me.id) } catch (_: Exception) { "" } }
+                                    editingProfile = true
+                                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = palette.accent), shape = RoundedCornerShape(14.dp)) {
+                                    Text("✎  Edit profile")
+                                }
                             }
                         }
                         Spacer(Modifier.height(14.dp))
@@ -1229,8 +1319,16 @@ private fun HorizonApp() {
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = palette.highlight, selectedTextColor = palette.highlight, indicatorColor = palette.selected, unselectedIconColor = palette.muted, unselectedTextColor = palette.muted)
                         )
                         NavigationBarItem(
+                            selected = tab == 5,
+                            onClick = { tab = 5; selectedChat = null; conversationId = null },
+                            icon = { Text(if (requests.isEmpty()) "♧" else "♧${requests.size}", fontSize = 18.sp) },
+                            label = { Text("Alerts", fontSize = 9.sp) },
+                            alwaysShowLabel = true,
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = palette.highlight, selectedTextColor = palette.highlight, indicatorColor = palette.selected, unselectedIconColor = palette.muted, unselectedTextColor = palette.muted)
+                        )
+                        NavigationBarItem(
                             selected = tab == 3,
-                            onClick = { tab = 3; selectedChat = null; conversationId = null },
+                            onClick = { tab = 3; editingProfile = false; selectedChat = null; conversationId = null },
                             icon = { Text("◎", fontSize = 20.sp) },
                             label = { Text("Profile", fontSize = 10.sp) },
                             alwaysShowLabel = true,
