@@ -309,6 +309,34 @@ class HorizonApi(context: Context) {
             prefer = "return=minimal"
         )
     }
+    data class OrinReply(val conversationId: String, val messageId: String, val content: String, val mode: String)
+
+    suspend fun sendOrinMessage(message: String, conversationId: String? = null): OrinReply =
+        withContext(Dispatchers.IO) {
+            require(message.isNotBlank()) { "Message cannot be empty." }
+            require(message.length <= 6000) { "Message is too long." }
+            val body = JSONObject().put("message", message.trim())
+            if (!conversationId.isNullOrBlank()) body.put("conversation_id", conversationId)
+            val response = request(
+                method = "POST",
+                path = "/functions/v1/orin-chat",
+                body = body,
+                token = currentToken(),
+                readTimeoutMs = 60000
+            )
+            val savedMessage = response.optJSONObject("message")
+                ?: throw IllegalStateException("ORIN returned an invalid response.")
+            OrinReply(
+                conversationId = response.optString("conversation_id"),
+                messageId = savedMessage.optString("id"),
+                content = savedMessage.optString("content"),
+                mode = response.optString("mode", "unknown")
+            ).also {
+                require(it.conversationId.isNotBlank() && it.content.isNotBlank()) {
+                    "ORIN returned an empty response."
+                }
+            }
+        }
  private suspend fun loadProfile(id: String, token: String? = null): Profile {
         val auth = token ?: currentToken()
         val arr = requestArray(
@@ -395,9 +423,10 @@ class HorizonApi(context: Context) {
         path: String,
         body: JSONObject? = null,
         token: String? = null,
-        prefer: String? = null
+        prefer: String? = null,
+        readTimeoutMs: Int = 15000
     ): JSONObject {
-        val raw = requestRaw(method, path, body, token, prefer)
+        val raw = requestRaw(method, path, body, token, prefer, readTimeoutMs)
         return if (raw.isBlank()) JSONObject() else JSONObject(raw)
     }
 
@@ -406,12 +435,13 @@ class HorizonApi(context: Context) {
         path: String,
         body: JSONObject?,
         token: String?,
-        prefer: String?
+        prefer: String?,
+        readTimeoutMs: Int = 15000
     ): String {
         val connection = (URL(base + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 15000
-            readTimeout = 15000
+            readTimeout = readTimeoutMs
             setRequestProperty("apikey", key)
             setRequestProperty("Accept", "application/json")
             if (token != null) setRequestProperty("Authorization", "Bearer $token")

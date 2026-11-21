@@ -248,6 +248,7 @@ private fun HorizonApp() {
     var selectedChat by remember { mutableStateOf<Profile?>(null) }
     var conversationId by remember { mutableStateOf<String?>(null) }
     var chatMessages by remember { mutableStateOf<List<HorizonApi.ChatMessage>>(emptyList()) }
+    var orinConversationId by remember { mutableStateOf<String?>(null) }
     var draft by remember { mutableStateOf("") }
     var isRegister by remember { mutableStateOf(true) }
     var email by remember { mutableStateOf("") }
@@ -733,7 +734,8 @@ private fun HorizonApp() {
                                     0 -> "Discover"
                                     1 -> "Friend requests"
                                     2 -> if (selectedChat == null) "Messages" else "Conversation"
-                                    else -> "Your profile"
+                                    3 -> "Your profile"
+                                    else -> "ORIN AI"
                                 },
                                 color = Color.White,
                                 fontSize = 25.sp,
@@ -744,7 +746,8 @@ private fun HorizonApp() {
                                     0 -> "Find people in your Horizon."
                                     1 -> "${requests.size} pending requests"
                                     2 -> "Your conversations, all in one place."
-                                    else -> "Your identity across Horizon."
+                                    3 -> "Your identity across Horizon."
+                                    else -> "Your personal AI inside The Horizon."
                                 },
                                 color = palette.muted,
                                 fontSize = 12.sp
@@ -1009,6 +1012,8 @@ private fun HorizonApp() {
                                 ) { Text("Send", fontWeight = FontWeight.Bold) }
                             }
                         }
+                    } else if (tab == 4) {
+                        OrinChatPanel(api = api, palette = palette, conversationId = orinConversationId, onConversationChange = { orinConversationId = it })
                     } else if (tab == 3) {
                         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         GlassPanel {
@@ -1214,6 +1219,14 @@ private fun HorizonApp() {
                                 unselectedIconColor = palette.muted,
                                 unselectedTextColor = palette.muted
                             )
+                        )
+                        NavigationBarItem(
+                            selected = tab == 4,
+                            onClick = { tab = 4; selectedChat = null; conversationId = null },
+                            icon = { Text("✦", fontSize = 20.sp) },
+                            label = { Text("ORIN", fontSize = 10.sp) },
+                            alwaysShowLabel = true,
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = palette.highlight, selectedTextColor = palette.highlight, indicatorColor = palette.selected, unselectedIconColor = palette.muted, unselectedTextColor = palette.muted)
                         )
                         NavigationBarItem(
                             selected = tab == 3,
@@ -1499,6 +1512,71 @@ private fun PersonRow(person: Profile?, actionLabel: String, onOpen: () -> Unit 
                 border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.75f))
             ) {
                 Text(actionLabel, fontSize = 11.sp, color = palette.highlight)
+            }
+        }
+    }
+}
+
+@Composable
+private fun OrinChatPanel(
+    api: HorizonApi,
+    palette: HorizonPalette,
+    conversationId: String?,
+    onConversationChange: (String?) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var draft by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Your private AI conversation") }
+    var messages by remember { mutableStateOf(listOf<Pair<Boolean, String>>()) }
+    Column(Modifier.fillMaxWidth().heightIn(min = 360.dp)) {
+        GlassPanel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("✦", color = palette.highlight, fontSize = 30.sp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("ORIN", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text(status, color = palette.muted, fontSize = 10.sp)
+                }
+                TextButton(onClick = { messages = emptyList(); onConversationChange(null); status = "New conversation" }) { Text("Clear", color = palette.highlight) }
+            }
+        }
+        if (messages.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("What is on your mind?", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Start a conversation with ORIN.", color = palette.muted, fontSize = 11.sp)
+                }
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+                items(messages) { item ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (item.first) Arrangement.End else Arrangement.Start) {
+                        Text(item.second, color = Color.White, modifier = Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(16.dp)).background(if (item.first) palette.accentDeep else palette.panelMid).border(1.dp, palette.border, RoundedCornerShape(16.dp)).padding(13.dp))
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(value = draft, onValueChange = { draft = it.take(6000) }, modifier = Modifier.weight(1f), placeholder = { Text("Message ORIN…") }, maxLines = 4)
+            Spacer(Modifier.width(8.dp))
+            Button(enabled = draft.isNotBlank() && !busy, onClick = {
+                val prompt = draft.trim()
+                draft = ""
+                messages = messages + (true to prompt)
+                scope.launch {
+                    busy = true
+                    try {
+                        val result = api.sendOrinMessage(prompt, conversationId)
+                        onConversationChange(result.conversationId)
+                        messages = messages + (false to result.content)
+                        status = if (result.mode == "ai") "AI connected" else "Demo mode"
+                    } catch (e: Exception) {
+                        messages = messages + (false to (e.message ?: "ORIN could not reply. Try again."))
+                    } finally { busy = false }
+                }
+            }, modifier = Modifier.height(50.dp)) {
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Send")
             }
         }
     }
