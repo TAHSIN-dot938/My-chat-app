@@ -1013,7 +1013,7 @@ private fun HorizonApp() {
                             }
                         }
                     } else if (tab == 4) {
-                        OrinChatPanel(api = api, palette = palette, conversationId = orinConversationId, onConversationChange = { orinConversationId = it })
+                        OrinChatPanel(api = api, palette = palette, conversationId = orinConversationId, onConversationChange = { orinConversationId = it }, onBack = { tab = 0 }, modifier = Modifier.weight(1f))
                     } else if (tab == 3) {
                         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         GlassPanel {
@@ -1522,16 +1522,19 @@ private fun OrinChatPanel(
     api: HorizonApi,
     palette: HorizonPalette,
     conversationId: String?,
-    onConversationChange: (String?) -> Unit
+    onConversationChange: (String?) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Your private AI conversation") }
     var messages by remember { mutableStateOf(listOf<Pair<Boolean, String>>()) }
-    Column(Modifier.fillMaxWidth().heightIn(min = 360.dp)) {
+    Column(modifier.fillMaxWidth().fillMaxHeight()) {
         GlassPanel {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text("← Back", color = palette.highlight, fontSize = 12.sp) }
                 Text("✦", color = palette.highlight, fontSize = 30.sp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
