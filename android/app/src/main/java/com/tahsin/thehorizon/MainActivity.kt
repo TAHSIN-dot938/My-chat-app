@@ -248,6 +248,7 @@ private fun HorizonApp() {
     var selectedChat by remember { mutableStateOf<Profile?>(null) }
     var conversationId by remember { mutableStateOf<String?>(null) }
     var chatMessages by remember { mutableStateOf<List<HorizonApi.ChatMessage>>(emptyList()) }
+    var orinConversationId by remember { mutableStateOf<String?>(null) }
     var draft by remember { mutableStateOf("") }
     var isRegister by remember { mutableStateOf(true) }
     var email by remember { mutableStateOf("") }
@@ -733,7 +734,8 @@ private fun HorizonApp() {
                                     0 -> "Discover"
                                     1 -> "Friend requests"
                                     2 -> if (selectedChat == null) "Messages" else "Conversation"
-                                    else -> "Your profile"
+                                    3 -> "Your profile"
+                                    else -> "ORIN AI"
                                 },
                                 color = Color.White,
                                 fontSize = 25.sp,
@@ -744,7 +746,8 @@ private fun HorizonApp() {
                                     0 -> "Find people in your Horizon."
                                     1 -> "${requests.size} pending requests"
                                     2 -> "Your conversations, all in one place."
-                                    else -> "Your identity across Horizon."
+                                    3 -> "Your identity across Horizon."
+                                    else -> "Your personal AI inside The Horizon."
                                 },
                                 color = palette.muted,
                                 fontSize = 12.sp
@@ -1009,6 +1012,8 @@ private fun HorizonApp() {
                                 ) { Text("Send", fontWeight = FontWeight.Bold) }
                             }
                         }
+                    } else if (tab == 4) {
+                        OrinChatPanel(api = api, palette = palette, conversationId = orinConversationId, onConversationChange = { orinConversationId = it })
                     } else if (tab == 3) {
                         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         GlassPanel {
@@ -1214,6 +1219,14 @@ private fun HorizonApp() {
                                 unselectedIconColor = palette.muted,
                                 unselectedTextColor = palette.muted
                             )
+                        )
+                        NavigationBarItem(
+                            selected = tab == 4,
+                            onClick = { tab = 4; selectedChat = null; conversationId = null },
+                            icon = { Text("✦", fontSize = 20.sp) },
+                            label = { Text("ORIN", fontSize = 10.sp) },
+                            alwaysShowLabel = true,
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = palette.highlight, selectedTextColor = palette.highlight, indicatorColor = palette.selected, unselectedIconColor = palette.muted, unselectedTextColor = palette.muted)
                         )
                         NavigationBarItem(
                             selected = tab == 3,
