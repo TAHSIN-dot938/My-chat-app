@@ -1035,7 +1035,8 @@ private fun HorizonApp() {
                                             GlowAvatar(sender?.username ?: "H", 42, sender?.avatarUrl ?: "")
                                             Spacer(Modifier.width(10.dp))
                                             Column(Modifier.weight(1f)) {
-                                                Text(sender?.displayName?.ifBlank { sender.username } ?: "New friend request", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                                val senderName = sender?.let { it.displayName.ifBlank { it.username } } ?: "New friend request"
+                                                Text(senderName, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                                                 Text("Sent you a friend request", color = palette.muted, fontSize = 11.sp)
                                             }
                                             Text("NEW", color = palette.highlight, fontSize = 9.sp, fontWeight = FontWeight.Bold)
