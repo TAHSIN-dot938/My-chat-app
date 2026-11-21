@@ -1522,14 +1522,14 @@ private fun OrinChatPanel(
     api: HorizonApi,
     palette: HorizonPalette,
     conversationId: String?,
-    onConversationChange: (String) -> Unit
+    onConversationChange: (String?) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Your private AI conversation") }
     var messages by remember { mutableStateOf(listOf<Pair<Boolean, String>>()) }
-    Column(Modifier.fillMaxWidth().weight(1f)) {
+    Column(Modifier.fillMaxWidth().heightIn(min = 360.dp)) {
         GlassPanel {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("✦", color = palette.highlight, fontSize = 30.sp)
@@ -1538,7 +1538,7 @@ private fun OrinChatPanel(
                     Text("ORIN", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Text(status, color = palette.muted, fontSize = 10.sp)
                 }
-                TextButton(onClick = { messages = emptyList(); status = "New conversation" }) { Text("Clear", color = palette.highlight) }
+                TextButton(onClick = { messages = emptyList(); onConversationChange(null); status = "New conversation" }) { Text("Clear", color = palette.highlight) }
             }
         }
         if (messages.isEmpty()) {
